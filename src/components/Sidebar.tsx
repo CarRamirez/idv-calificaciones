@@ -27,6 +27,7 @@ import {
   ChevronsRight,
   Award,
   Link2,
+  Send,
   type LucideIcon,
 } from "lucide-react";
 import { SECCIONES } from "@/lib/roles";
@@ -47,6 +48,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   alumnos: UserCog,
   directorio: Contact,
   servicios_escolares: Briefcase,
+  tareas: Send,
   ciclo: Award,
   usuarios: Users,
   sesiones: Clock,

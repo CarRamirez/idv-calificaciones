@@ -73,6 +73,7 @@ export const SECCIONES: Seccion[] = [
       { id: "alumnos",       href: "/admin/alumnos",         label: "Alumnos",             desc: "Gestión de alumnos",             roles: ["admin", "direccion", "secretaria"] },
       { id: "directorio",    href: "/directorio",            label: "Directorio",          desc: "Directorio escolar",             roles: ["admin", "direccion", "profesor", "secretaria", "visor"] },
       { id: "servicios_escolares", href: "/servicios-escolares", label: "Servicios Escolares", desc: "Servicios escolares",        roles: ["admin", "direccion", "secretaria"] },
+      { id: "tareas",       href: "/tareas",                label: "Tareas",              desc: "Envío de tareas a padres",       roles: ["admin", "direccion", "profesor"] },
     ],
   },
   {
