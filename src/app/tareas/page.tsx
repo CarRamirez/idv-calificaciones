@@ -54,7 +54,7 @@ export default function TareasPage() {
       const { data: prof } = await supabase
         .from("profiles").select("full_name, role").eq("id", user.id).single();
       if (!prof) { router.push("/dashboard"); return; }
-      if (prof.role !== "admin") {
+      if (!["superadmin", "admin", "direccion"].includes(prof.role)) {
         const res = await fetch("/api/auth/permissions");
         const { permissions } = await res.json();
         if (!permissions?.includes("tareas")) {
