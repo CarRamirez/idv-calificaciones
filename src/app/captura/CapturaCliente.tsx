@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 
 /* ── Types ── */
@@ -71,7 +71,6 @@ function Progreso({ total, captured }: { total: number; captured: number }) {
 
 /* ── Filter context ── */
 type FilterState = { grado: number; grupo: string | null };
-const FilterCtx = createContext<{ state: FilterState; groups: Group[] } | null>(null);
 
 function FilterBar({ groups, state, onChange }: { groups: Group[]; state: FilterState; onChange: (s: FilterState) => void }) {
   const grados = Array.from(new Set(groups.map(g => g.grade))).sort();
@@ -118,22 +117,7 @@ export default function CapturaCliente({ groups, subjects, avance, teacherMap, s
 
   const avanceMap = new Map(avance.map(a => [`${a.group_id}-${a.subject_id}`, a]));
 
-  const materiasDe = (grado: number) => {
-    const all = subjects.filter(s => {
-      // subjects already filtered by grade from server
-      return true;
-    });
-    // separate curricular vs non-curricular, sort by sort_order
-    const curricular = all.filter(s => s.counts_for_avg !== false).sort((a, b) => a.sort_order - b.sort_order);
-    const noCurricular = all.filter(s => s.counts_for_avg === false).sort((a, b) => a.sort_order - b.sort_order);
-    return [...curricular, ...noCurricular];
-  };
 
-  const subjectsByGrade = (grado: number) => {
-    const curr = subjects.filter(s => s.counts_for_avg !== false).sort((a, b) => a.sort_order - b.sort_order);
-    const noCurr = subjects.filter(s => s.counts_for_avg === false).sort((a, b) => a.sort_order - b.sort_order);
-    return [...curr, ...noCurr];
-  };
 
   // All subjects are already for the right grade (server sends per-grade subjects per group)
   // We'll organize by group
@@ -147,12 +131,7 @@ export default function CapturaCliente({ groups, subjects, avance, teacherMap, s
   // For "solo grupo" view - when a specific group is selected
   const selectedGroup = filter.grupo ? groups.find(g => g.id === filter.grupo) : null;
 
-  // Group subjects by grade
-  const subjectsForGrade = (grade: number) =>
-    subjects.filter(s => {
-      // We need grade info on subjects - let's use the groups
-      return true; // subjects don't have grade in this context, we filter via assignments
-    });
+
 
   return (
     <>

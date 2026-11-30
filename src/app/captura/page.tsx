@@ -93,7 +93,7 @@ export default async function CapturaPage() {
   });
 
   /* ── Avance: captured grades per group-subject for the open period ── */
-  let avance: { group_id: string; subject_id: string; total_students: number; captured: number }[] = [];
+  const avance: { group_id: string; subject_id: string; total_students: number; captured: number }[] = [];
   if (periodoAbierto) {
     const { data: gradesRaw } = await supabase
       .from("grades")
