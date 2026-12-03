@@ -84,6 +84,7 @@ export const SECCIONES: Seccion[] = [
       { id: "sesiones",      href: "/admin/sesiones",        label: "Sesiones",            desc: "Sesiones activas",               roles: ["admin"] },
       { id: "auditoria",     href: "/admin/auditoria",       label: "Auditoría",           desc: "Registro de actividad",          roles: ["admin"] },
       { id: "permisos",      href: "/admin/permisos",        label: "Permisos",            desc: "Gestión de permisos",            roles: ["admin"] },
+      { id: "suplantacion", href: "",                        label: "Suplantación",        desc: "Actuar como otro usuario",       roles: ["admin"] },
     ],
   },
 ];

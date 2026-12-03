@@ -19,8 +19,24 @@ export async function POST(request: Request) {
     .eq("id", user.id)
     .single();
 
-  if (!callerProfile || callerProfile.role !== "admin") {
-    return NextResponse.json({ error: "Solo administradores pueden usar esta función" }, { status: 403 });
+  if (!callerProfile) {
+    return NextResponse.json({ error: "Perfil no encontrado" }, { status: 404 });
+  }
+
+  // superadmin/admin always can impersonate; others need the "suplantacion" permission
+  if (!["superadmin", "admin"].includes(callerProfile.role)) {
+    // Check if user has suplantacion permission
+    const { data: overrides } = await admin
+      .from("permisos_rol")
+      .select("habilitado")
+      .eq("rol", callerProfile.role)
+      .eq("modulo", "suplantacion")
+      .single();
+
+    const hasPermission = overrides?.habilitado === true;
+    if (!hasPermission) {
+      return NextResponse.json({ error: "No tienes permiso para suplantar usuarios" }, { status: 403 });
+    }
   }
 
   const body = await request.json();
