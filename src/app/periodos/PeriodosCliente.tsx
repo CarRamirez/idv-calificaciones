@@ -120,18 +120,29 @@ export default function PeriodosCliente({
       return showToast("El cierre debe ser posterior a la apertura.", "error");
     }
     setOcupado(p.id);
+
+    // When both dates are set, auto-enable the period (is_open = true)
+    // so it opens/closes automatically based on the dates
+    const payload: Record<string, unknown> = {
+      id: p.id,
+      open_date: b.open_date ? new Date(b.open_date).toISOString() : null,
+      close_date: b.close_date ? new Date(b.close_date).toISOString() : null,
+    };
+    if (b.open_date && b.close_date) {
+      payload.is_open = true;
+    }
+
     const res = await fetch("/api/admin/periods", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        id: p.id,
-        open_date: b.open_date ? new Date(b.open_date).toISOString() : null,
-        close_date: b.close_date ? new Date(b.close_date).toISOString() : null,
-      }),
+      body: JSON.stringify(payload),
     });
     setOcupado(null);
     if (!res.ok) return showToast("No se pudo guardar.", "error");
-    showToast(`${p.name} guardado`);
+    const msg = (b.open_date && b.close_date)
+      ? `${p.name} programado — se abrirá y cerrará automáticamente`
+      : `${p.name} guardado`;
+    showToast(msg);
     router.refresh();
   }
 
@@ -205,11 +216,11 @@ export default function PeriodosCliente({
       <div className="flex items-start gap-3 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm dark:border-blue-500/30 dark:bg-blue-500/10">
         <Info size={18} className="mt-0.5 shrink-0 text-blue-700 dark:text-blue-300" />
         <p className="text-slate-700 dark:text-slate-300">
-          Los profesores solo pueden capturar cuando el periodo está{" "}
-          <b>abierto</b> y el momento actual está{" "}
-          <b>dentro de su rango de fechas</b>. Si dejas las fechas vacías, la
-          captura depende solo del interruptor. Dirección y Administración pueden
-          corregir calificaciones en cualquier momento.
+          Programa las fechas de apertura y cierre y presiona{" "}
+          <b>Guardar fechas</b> — el periodo se abrirá y cerrará
+          automáticamente. También puedes usar los botones{" "}
+          <b>Abrir / Cerrar</b> para control manual. Dirección y
+          Administración pueden capturar en cualquier momento.
         </p>
       </div>
 
