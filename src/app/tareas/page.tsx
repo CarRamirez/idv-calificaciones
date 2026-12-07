@@ -54,7 +54,11 @@ export default function TareasPage() {
       const { data: prof } = await supabase
         .from("profiles").select("full_name, role").eq("id", user.id).single();
       if (!prof) { router.push("/dashboard"); return; }
-      if (!["superadmin", "admin", "direccion"].includes(prof.role)) {
+      // Use effective profile role for permission check (supports impersonation)
+      const effRes = await fetch("/api/auth/effective-profile");
+      const effData = await effRes.json();
+      const effectiveRole = effData.role || prof.role;
+      if (!["superadmin", "admin", "direccion"].includes(effectiveRole)) {
         const res = await fetch("/api/auth/permissions");
         const { permissions } = await res.json();
         if (!permissions?.includes("tareas")) {

@@ -78,7 +78,7 @@ function buildSecciones(userRole: string, permissions: string[]) {
   for (const seccion of SECCIONES) {
     const items = seccion.rutas
       .filter((r) => {
-        if (userRole === "superadmin") return true;
+        if (userRole === "superadmin" || permissions.includes("*")) return true;
         return permissions.includes(r.id);
       })
       .map((r) => ({

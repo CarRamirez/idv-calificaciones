@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient as createClient } from "@/lib/supabase/server";
-import { permisosParaRol, type Cambios, PERFILES, type Rol } from "@/lib/roles";
+import { permisosParaRol, type Cambios, PERFILES } from "@/lib/roles";
+import { getEffectiveProfile } from "@/lib/impersonation";
 
 /**
  * GET /api/auth/permissions
  * Returns the effective permissions array for the current user.
+ * When impersonating, returns permissions for the impersonated role.
  */
 export async function GET() {
-  const supabase = await createClient();
+  const supabase = createClient();
 
   const {
     data: { user },
@@ -16,10 +18,10 @@ export async function GET() {
     return NextResponse.json({ permissions: [] });
   }
 
-  // Get user's role
+  // Get user's real profile
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role")
+    .select("full_name, role")
     .eq("id", user.id)
     .single();
 
@@ -27,7 +29,9 @@ export async function GET() {
     return NextResponse.json({ permissions: [] });
   }
 
-  const rol = profile.role as string;
+  // Use effective (possibly impersonated) profile's role
+  const { effectiveProfile } = await getEffectiveProfile(user.id, profile);
+  const rol = effectiveProfile.role as string;
 
   // Superadmin gets everything
   if (rol === "superadmin") {
