@@ -31,7 +31,7 @@ export default async function AsignarPage() {
   const [groupsRes, subjectsRes, teachersRes, assignmentsRes] = await Promise.all([
     admin.from("groups").select("id, grade, letter").neq("letter", "Bajas").order("grade").order("letter"),
     admin.from("subjects").select("id, name, short_name, grade, sort_order, counts_for_avg").order("sort_order").order("name"),
-    admin.from("profiles").select("id, full_name").eq("role", "profesor").order("full_name"),
+    admin.from("profiles").select("id, full_name, role").in("role", ["profesor", "direccion", "secretaria"]).order("full_name"),
     admin.from("teacher_assignments").select("id, teacher_id, group_id, subject_id"),
   ]);
 
@@ -53,6 +53,7 @@ export default async function AsignarPage() {
   const teachers = (teachersRes.data || []).map((t) => ({
     id: t.id as string,
     full_name: t.full_name as string,
+    role: (t as any).role as string,
   }));
 
   const assignments = (assignmentsRes.data || []).map((a) => ({

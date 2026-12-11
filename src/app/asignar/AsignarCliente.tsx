@@ -4,7 +4,7 @@ import { useState, useMemo, useCallback } from "react";
 
 type Group = { id: string; grade: number; letter: string };
 type Subject = { id: string; name: string; short_name: string; grade: number; sort_order: number; counts_for_avg: boolean };
-type Teacher = { id: string; full_name: string };
+type Teacher = { id: string; full_name: string; role: string };
 type Assignment = { id: string; teacher_id: string; group_id: string; subject_id: string };
 
 type Props = {
@@ -12,6 +12,12 @@ type Props = {
   subjects: Subject[];
   teachers: Teacher[];
   assignments: Assignment[];
+};
+
+const ROLE_LABEL: Record<string, string> = {
+  profesor: "",
+  direccion: "(Dir.)",
+  secretaria: "(Sec.)",
 };
 
 const GRADE_COLORS: Record<number, { chip: string; active: string }> = {
@@ -244,7 +250,7 @@ export default function AsignarCliente({ groups, subjects, teachers, assignments
                           <option value="">—</option>
                           {teachers.map((t) => (
                             <option key={t.id} value={t.id}>
-                              {t.full_name}
+                              {t.full_name}{ROLE_LABEL[t.role] ? ` ${ROLE_LABEL[t.role]}` : ""}
                             </option>
                           ))}
                         </select>
@@ -298,7 +304,7 @@ export default function AsignarCliente({ groups, subjects, teachers, assignments
                   >
                     <option value="">— Sin maestro —</option>
                     {teachers.map((t) => (
-                      <option key={t.id} value={t.id}>{t.full_name}</option>
+                      <option key={t.id} value={t.id}>{t.full_name}{ROLE_LABEL[t.role] ? ` ${ROLE_LABEL[t.role]}` : ""}</option>
                     ))}
                   </select>
                 </div>
@@ -324,7 +330,7 @@ export default function AsignarCliente({ groups, subjects, teachers, assignments
             >
               <option value="">— Seleccionar maestro —</option>
               {teachers.map((t) => (
-                <option key={t.id} value={t.id}>{t.full_name}</option>
+                <option key={t.id} value={t.id}>{t.full_name}{ROLE_LABEL[t.role] ? ` ${ROLE_LABEL[t.role]}` : ""}</option>
               ))}
             </select>
             <div className="flex gap-2 justify-end">
