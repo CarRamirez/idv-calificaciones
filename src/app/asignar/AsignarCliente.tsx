@@ -107,12 +107,20 @@ export default function AsignarCliente({ groups, subjects, teachers, assignments
     }
   }, [assignmentMap]);
 
+  // For bulk assign — need to know which grade section owns the bulk subject
+  const bulkGradeGroups = useMemo(() => {
+    if (!bulkSubject) return filteredGroups;
+    const sub = subjects.find((s) => s.id === bulkSubject);
+    if (!sub) return filteredGroups;
+    if (selectedGrade) return filteredGroups;
+    return groups.filter((g) => g.grade === sub.grade);
+  }, [bulkSubject, subjects, groups, selectedGrade, filteredGroups]);
+
   const handleBulkAssign = useCallback(async () => {
     if (!bulkSubject || !bulkTeacher) return;
-    const groupsToAssign = filteredGroups;
     setSaving("bulk");
     try {
-      for (const g of groupsToAssign) {
+      for (const g of bulkGradeGroups) {
         await handleAssign(g.id, bulkSubject, bulkTeacher);
       }
     } finally {
@@ -121,7 +129,7 @@ export default function AsignarCliente({ groups, subjects, teachers, assignments
       setBulkSubject(null);
       setBulkTeacher("");
     }
-  }, [bulkSubject, bulkTeacher, filteredGroups, handleAssign]);
+  }, [bulkSubject, bulkTeacher, bulkGradeGroups, handleAssign]);
 
   const openBulkModal = (subjectId: string) => {
     setBulkSubject(subjectId);
@@ -129,15 +137,34 @@ export default function AsignarCliente({ groups, subjects, teachers, assignments
     setShowBulkModal(true);
   };
 
-  // Stats
-  const totalCells = filteredGroups.length * filteredSubjects.length;
-  const filledCells = filteredGroups.reduce((acc, g) => {
-    return acc + filteredSubjects.filter((s) => getTeacherId(g.id, s.id) !== "").length;
-  }, 0);
+  // Grade sections: when "Todos", compute per-grade; when filtered, single section
+  const gradeSections = useMemo(() => {
+    if (selectedGrade) {
+      return [{ grade: selectedGrade, groups: filteredGroups, subjects: filteredSubjects }];
+    }
+    return availableGrades.map((g) => ({
+      grade: g,
+      groups: groups.filter((gr) => gr.grade === g),
+      subjects: subjects.filter((s) => s.grade === g),
+    }));
+  }, [selectedGrade, availableGrades, groups, subjects, filteredGroups, filteredSubjects]);
+
+  // Stats — sum across grade sections so we don't count cross-grade cells
+  const { totalCells, filledCells } = useMemo(() => {
+    let total = 0;
+    let filled = 0;
+    for (const sec of gradeSections) {
+      total += sec.groups.length * sec.subjects.length;
+      for (const g of sec.groups) {
+        filled += sec.subjects.filter((s) => getTeacherId(g.id, s.id) !== "").length;
+      }
+    }
+    return { totalCells: total, filledCells: filled };
+  }, [gradeSections, getTeacherId]);
   const pct = totalCells > 0 ? Math.round((filledCells / totalCells) * 100) : 0;
 
   // Mobile subject for card view
-  const mobileFilteredSubject = mobileSubject ? filteredSubjects.find((s) => s.id === mobileSubject) : null;
+  const mobileFilteredSubject = mobileSubject ? subjects.find((s) => s.id === mobileSubject) : null;
 
   return (
     <div className="space-y-4">
@@ -172,9 +199,9 @@ export default function AsignarCliente({ groups, subjects, teachers, assignments
 
       {/* Stats bar */}
       <div className="flex items-center gap-3 text-xs text-slate-500">
-        <span>{filteredGroups.length} grupos</span>
+        <span>{groups.length} grupos</span>
         <span>·</span>
-        <span>{filteredSubjects.length} materias</span>
+        <span>{selectedGrade ? filteredSubjects.length : subjects.length} materias</span>
         <span>·</span>
         <span className="font-medium">{filledCells}/{totalCells} asignadas ({pct}%)</span>
         <label className="flex items-center gap-1.5 ml-auto cursor-pointer">
@@ -196,72 +223,96 @@ export default function AsignarCliente({ groups, subjects, teachers, assignments
         />
       </div>
 
-      {/* Desktop table */}
-      <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <table className="w-full text-xs">
-          <thead>
-            <tr className="bg-slate-50 border-b border-slate-200">
-              <th className="text-left px-3 py-2.5 font-semibold text-slate-600 sticky left-0 bg-slate-50 z-10 min-w-[80px]">
-                Grupo
-              </th>
-              {filteredSubjects.map((s) => (
-                <th key={s.id} className="text-center px-1.5 py-2.5 font-medium text-slate-600 min-w-[130px]">
-                  <div className="flex flex-col items-center gap-0.5">
-                    <span title={s.name}>{s.short_name || s.name}</span>
-                    <button
-                      onClick={() => openBulkModal(s.id)}
-                      className="text-[10px] text-indigo-500 hover:text-indigo-700 hover:underline font-normal"
-                      title="Llenar columna"
-                    >
-                      Llenar ▼
-                    </button>
+      {/* Desktop tables — one per grade section */}
+      <div className="hidden md:block space-y-6">
+        {gradeSections.map((sec) => {
+          const gradeLabel = sec.grade === 1 ? "text-blue-600" : sec.grade === 2 ? "text-emerald-600" : "text-purple-600";
+          // Per-section stats
+          const secTotal = sec.groups.length * sec.subjects.length;
+          const secFilled = sec.groups.reduce((acc, g) => acc + sec.subjects.filter((s) => getTeacherId(g.id, s.id) !== "").length, 0);
+          const secPct = secTotal > 0 ? Math.round((secFilled / secTotal) * 100) : 0;
+
+          return (
+            <div key={sec.grade}>
+              {/* Grade section header (only when showing all grades) */}
+              {!selectedGrade && (
+                <div className="flex items-center gap-3 mb-2">
+                  <h2 className={`text-sm font-bold ${gradeLabel}`}>{sec.grade}° Grado</h2>
+                  <span className="text-[10px] text-slate-400">{secFilled}/{secTotal} ({secPct}%)</span>
+                  <div className="flex-1 h-1 bg-slate-100 rounded-full overflow-hidden max-w-[120px]">
+                    <div className="h-full bg-indigo-400 rounded-full transition-all duration-500" style={{ width: `${secPct}%` }} />
                   </div>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {filteredGroups.map((g) => {
-              const gradeColor = g.grade === 1 ? "text-blue-600" : g.grade === 2 ? "text-emerald-600" : "text-purple-600";
-              const hasEmpty = filteredSubjects.some((s) => getTeacherId(g.id, s.id) === "");
-              if (soloSinMaestro && !hasEmpty) return null;
-              return (
-                <tr key={g.id} className="border-b border-slate-100 hover:bg-slate-50/50">
-                  <td className={`px-3 py-1.5 font-semibold sticky left-0 bg-white z-10 ${gradeColor}`}>
-                    {g.grade}°{g.letter}
-                  </td>
-                  {filteredSubjects.map((s) => {
-                    const tid = getTeacherId(g.id, s.id);
-                    const key = `${g.id}-${s.id}`;
-                    const isSaving = saving === key;
-                    if (soloSinMaestro && tid !== "") return <td key={s.id} className="px-1 py-1" />;
-                    return (
-                      <td key={s.id} className="px-1 py-1">
-                        <select
-                          value={tid}
-                          onChange={(e) => handleAssign(g.id, s.id, e.target.value)}
-                          disabled={isSaving}
-                          className={`w-full text-[11px] rounded-md border px-1.5 py-1 transition-colors ${
-                            tid === ""
-                              ? "border-amber-200 bg-amber-50/50 text-slate-400"
-                              : "border-slate-200 bg-white text-slate-700"
-                          } ${isSaving ? "opacity-50" : ""} focus:ring-1 focus:ring-indigo-300 focus:border-indigo-300`}
-                        >
-                          <option value="">—</option>
-                          {teachers.map((t) => (
-                            <option key={t.id} value={t.id}>
-                              {t.full_name}{ROLE_LABEL[t.role] ? ` ${ROLE_LABEL[t.role]}` : ""}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                </div>
+              )}
+              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200">
+                      <th className="text-left px-3 py-2.5 font-semibold text-slate-600 sticky left-0 bg-slate-50 z-10 min-w-[80px]">
+                        Grupo
+                      </th>
+                      {sec.subjects.map((s) => (
+                        <th key={s.id} className="text-center px-1.5 py-2.5 font-medium text-slate-600 min-w-[130px]">
+                          <div className="flex flex-col items-center gap-0.5">
+                            <span title={s.name}>{s.short_name || s.name}</span>
+                            <button
+                              onClick={() => openBulkModal(s.id)}
+                              className="text-[10px] text-indigo-500 hover:text-indigo-700 hover:underline font-normal"
+                              title="Llenar columna"
+                            >
+                              Llenar ▼
+                            </button>
+                          </div>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sec.groups.map((g) => {
+                      const gradeColor = g.grade === 1 ? "text-blue-600" : g.grade === 2 ? "text-emerald-600" : "text-purple-600";
+                      const hasEmpty = sec.subjects.some((s) => getTeacherId(g.id, s.id) === "");
+                      if (soloSinMaestro && !hasEmpty) return null;
+                      return (
+                        <tr key={g.id} className="border-b border-slate-100 hover:bg-slate-50/50">
+                          <td className={`px-3 py-1.5 font-semibold sticky left-0 bg-white z-10 ${gradeColor}`}>
+                            {g.grade}°{g.letter}
+                          </td>
+                          {sec.subjects.map((s) => {
+                            const tid = getTeacherId(g.id, s.id);
+                            const key = `${g.id}-${s.id}`;
+                            const isSaving = saving === key;
+                            if (soloSinMaestro && tid !== "") return <td key={s.id} className="px-1 py-1" />;
+                            return (
+                              <td key={s.id} className="px-1 py-1">
+                                <select
+                                  value={tid}
+                                  onChange={(e) => handleAssign(g.id, s.id, e.target.value)}
+                                  disabled={isSaving}
+                                  className={`w-full text-[11px] rounded-md border px-1.5 py-1 transition-colors ${
+                                    tid === ""
+                                      ? "border-amber-200 bg-amber-50/50 text-slate-400"
+                                      : "border-slate-200 bg-white text-slate-700"
+                                  } ${isSaving ? "opacity-50" : ""} focus:ring-1 focus:ring-indigo-300 focus:border-indigo-300`}
+                                >
+                                  <option value="">—</option>
+                                  {teachers.map((t) => (
+                                    <option key={t.id} value={t.id}>
+                                      {t.full_name}{ROLE_LABEL[t.role] ? ` ${ROLE_LABEL[t.role]}` : ""}
+                                    </option>
+                                  ))}
+                                </select>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       {/* Mobile view */}
@@ -272,8 +323,12 @@ export default function AsignarCliente({ groups, subjects, teachers, assignments
           className="input-field text-sm w-full"
         >
           <option value="">— Seleccionar materia —</option>
-          {filteredSubjects.map((s) => (
-            <option key={s.id} value={s.id}>{s.short_name || s.name}</option>
+          {gradeSections.map((sec) => (
+            <optgroup key={sec.grade} label={`${sec.grade}° Grado`}>
+              {sec.subjects.map((s) => (
+                <option key={s.id} value={s.id}>{s.short_name || s.name}</option>
+              ))}
+            </optgroup>
           ))}
         </select>
 
@@ -288,7 +343,7 @@ export default function AsignarCliente({ groups, subjects, teachers, assignments
                 Llenar todos ▼
               </button>
             </div>
-            {filteredGroups.map((g) => {
+            {groups.filter((g) => g.grade === mobileFilteredSubject.grade).map((g) => {
               const tid = getTeacherId(g.id, mobileFilteredSubject.id);
               if (soloSinMaestro && tid !== "") return null;
               const gradeColor = g.grade === 1 ? "text-blue-600" : g.grade === 2 ? "text-emerald-600" : "text-purple-600";
@@ -320,8 +375,8 @@ export default function AsignarCliente({ groups, subjects, teachers, assignments
           <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full mx-4 p-5 space-y-4">
             <h3 className="text-base font-bold text-slate-800">Llenar columna</h3>
             <p className="text-xs text-slate-500">
-              Asignar un maestro a <strong>{filteredSubjects.find((s) => s.id === bulkSubject)?.name}</strong> en
-              {selectedGrade ? ` todos los grupos de ${selectedGrade}°` : " todos los grupos"}.
+              Asignar un maestro a <strong>{subjects.find((s) => s.id === bulkSubject)?.name}</strong> en
+              {` todos los grupos de ${subjects.find((s) => s.id === bulkSubject)?.grade}°`}.
             </p>
             <select
               value={bulkTeacher}
