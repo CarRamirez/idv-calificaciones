@@ -54,20 +54,52 @@ export async function POST(req: NextRequest) {
   }
 
   // Authorization: verify teacher is assigned to this group+subject
-  if (!isAdmin) {
-    const { data: assignment } = await supabase
-      .from("teacher_assignments")
-      .select("id")
-      .eq("teacher_id", effectiveUserId)
-      .eq("group_id", groupId)
-      .eq("subject_id", subjectId)
-      .single();
+  // Fetch subject info for authorization and validation
+  const { data: subjectInfo } = await supabase
+    .from("subjects")
+    .select("counts_for_avg, input_type")
+    .eq("id", subjectId)
+    .single();
 
-    if (!assignment) {
-      return NextResponse.json(
-        { error: "No tienes asignacion para este grupo y materia" },
-        { status: 403 }
-      );
+  if (!isAdmin) {
+
+    const isDiscipline = subjectInfo?.counts_for_avg === false;
+    const isDireccionOrSecretaria = ["direccion", "secretaria"].includes(effectiveProfile.role);
+
+    if (isDiscipline && isDireccionOrSecretaria) {
+      // Direccion and secretaria can capture discipline subjects without assignment
+    } else if (isDiscipline && effectiveProfile.role === "profesor") {
+      // Profesor can capture discipline subjects if they have ANY assignment in this group
+      const { data: anyGroupAssignment } = await supabase
+        .from("teacher_assignments")
+        .select("id")
+        .eq("teacher_id", effectiveUserId)
+        .eq("group_id", groupId)
+        .limit(1)
+        .single();
+
+      if (!anyGroupAssignment) {
+        return NextResponse.json(
+          { error: "No tienes asignacion en este grupo" },
+          { status: 403 }
+        );
+      }
+    } else {
+      // Regular subject: require specific assignment
+      const { data: assignment } = await supabase
+        .from("teacher_assignments")
+        .select("id")
+        .eq("teacher_id", effectiveUserId)
+        .eq("group_id", groupId)
+        .eq("subject_id", subjectId)
+        .single();
+
+      if (!assignment) {
+        return NextResponse.json(
+          { error: "No tienes asignacion para este grupo y materia" },
+          { status: 403 }
+        );
+      }
     }
   }
 
@@ -90,8 +122,11 @@ export async function POST(req: NextRequest) {
   }
 
   // Validate score ranges
+  const inputType = subjectInfo?.input_type || 'score';
+  const isCounter = inputType === 'counter' || inputType === 'counter_max';
+  const maxScore = isCounter ? (inputType === 'counter_max' ? 10 : 999) : 10;
   for (const g of grades) {
-    if (g.score !== null && (typeof g.score !== "number" || g.score < 0 || g.score > 10)) {
+    if (g.score !== null && (typeof g.score !== "number" || g.score < 0 || g.score > maxScore)) {
       return NextResponse.json(
         { error: "Calificacion invalida: " + g.score },
         { status: 400 }

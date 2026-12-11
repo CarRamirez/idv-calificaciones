@@ -5,7 +5,7 @@ import Link from "next/link";
 
 /* ── Types ── */
 type Group = { id: string; grade: number; letter: string };
-type Subject = { id: string; name: string; short_name: string; sort_order: number; counts_for_avg: boolean };
+type Subject = { id: string; name: string; short_name: string; sort_order: number; counts_for_avg: boolean; grade: number };
 type Avance = { group_id: string; subject_id: string; total_students: number; captured: number };
 
 type Props = {
@@ -43,6 +43,11 @@ const SUBJECT_ICONS: Record<string, { emoji: string; tono: string }> = {
   VAL: { emoji: "💎", tono: "bg-cyan-100 dark:bg-cyan-500/15" },
   SMEN: { emoji: "🧠", tono: "bg-pink-100 dark:bg-pink-500/15" },
   CLUB: { emoji: "🎯", tono: "bg-orange-100 dark:bg-orange-500/15" },
+  DISC: { emoji: "📋", tono: "bg-red-100 dark:bg-red-500/15" },
+  ASEO: { emoji: "🧹", tono: "bg-teal-100 dark:bg-teal-500/15" },
+  TAR: { emoji: "📝", tono: "bg-amber-100 dark:bg-amber-500/15" },
+  INAS: { emoji: "🚫", tono: "bg-gray-100 dark:bg-gray-500/15" },
+  INC: { emoji: "⚠️", tono: "bg-rose-100 dark:bg-rose-500/15" },
 };
 function iconoMateria(clave: string) {
   const key = (clave || "").toUpperCase().replace(/[^A-Z]/g, "");
@@ -148,7 +153,7 @@ export default function CapturaCliente({ groups, subjects, avance, teacherMap, s
         const c = GRADO_COLOR[g.grade];
         const count = studentCounts[g.id] ?? 0;
         const gradeSubjects = subjects
-          .filter(s => avance.some(a => a.group_id === g.id && a.subject_id === s.id) || teacherMap[`${g.id}-${s.id}`] !== undefined)
+          .filter(s => s.grade === g.grade && (avance.some(a => a.group_id === g.id && a.subject_id === s.id) || teacherMap[`${g.id}-${s.id}`] !== undefined))
           .sort((a, b) => {
             const aCurr = a.counts_for_avg !== false ? 0 : 1;
             const bCurr = b.counts_for_avg !== false ? 0 : 1;
@@ -213,7 +218,7 @@ export default function CapturaCliente({ groups, subjects, avance, teacherMap, s
               {delGrado.map(g => {
                 const count = studentCounts[g.id] ?? 0;
                 const gradeSubjects = subjects
-                  .filter(s => avance.some(a => a.group_id === g.id && a.subject_id === s.id) || teacherMap[`${g.id}-${s.id}`] !== undefined)
+                  .filter(s => s.grade === g.grade && (avance.some(a => a.group_id === g.id && a.subject_id === s.id) || teacherMap[`${g.id}-${s.id}`] !== undefined))
                   .sort((a, b) => {
                     const aCurr = a.counts_for_avg !== false ? 0 : 1;
                     const bCurr = b.counts_for_avg !== false ? 0 : 1;

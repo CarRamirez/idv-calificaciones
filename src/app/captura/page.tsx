@@ -59,7 +59,7 @@ export default async function CapturaPage() {
   /* ── Subjects ── */
   const { data: subjectsRaw } = await supabase
     .from("subjects")
-    .select("id, name, short_name, sort_order, counts_for_avg")
+    .select("id, name, short_name, sort_order, counts_for_avg, grade")
     .order("sort_order");
 
   const subjects = (subjectsRaw ?? []).map((s: any) => ({
@@ -68,6 +68,7 @@ export default async function CapturaPage() {
     short_name: s.short_name,
     sort_order: s.sort_order ?? 0,
     counts_for_avg: s.counts_for_avg !== false,
+    grade: s.grade as number,
   }));
 
   /* ── Teacher assignments ── */
@@ -108,11 +109,12 @@ export default async function CapturaPage() {
     });
 
     // For each group-subject combination, count total students and captured
+    // Include subjects that have teacher assignments OR match the group's grade
     for (const g of groups) {
       const groupStudents = (studentsRaw ?? []).filter((s: any) => s.group_id === g.id);
       for (const s of subjects) {
-        // Only if there's a teacher assigned (meaning this group has this subject)
-        if (!teacherMap[`${g.id}-${s.id}`]) continue;
+        // Show if teacher assigned OR subject grade matches group grade
+        if (!teacherMap[`${g.id}-${s.id}`] && s.grade !== g.grade) continue;
         const total = groupStudents.length;
         let captured = 0;
         for (const st of groupStudents) {
@@ -138,8 +140,13 @@ export default async function CapturaPage() {
     const myKeys = new Set(myAssignments.map((a: any) => `${a.group_id}-${a.subject_id}`));
 
     filteredGroups = groups.filter((g) => myGroupIds.has(g.id));
-    filteredSubjects = subjects.filter((s) => mySubjectIds.has(s.id));
-    filteredAvance = avance.filter((a) => myKeys.has(`${a.group_id}-${a.subject_id}`));
+    // Include discipline subjects (counts_for_avg === false) for assigned groups
+    filteredSubjects = subjects.filter((s) =>
+      mySubjectIds.has(s.id) || !s.counts_for_avg
+    );
+    filteredAvance = avance.filter((a) =>
+      myKeys.has(`${a.group_id}-${a.subject_id}`) || myGroupIds.has(a.group_id)
+    );
     filteredTeacherMap = Object.fromEntries(
       Object.entries(teacherMap).filter(([k]) => myKeys.has(k))
     );
