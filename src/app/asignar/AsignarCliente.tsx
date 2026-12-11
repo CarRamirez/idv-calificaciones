@@ -26,6 +26,14 @@ const GRADE_COLORS: Record<number, { chip: string; active: string }> = {
   3: { chip: "bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200", active: "bg-purple-600 text-white border border-purple-600" },
 };
 
+/** Shorten a full_name: "MARIA BRENDA ESTRADA LOPEZ" → "M. BRENDA E." */
+function shortName(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length <= 2) return name;
+  // First name initial + second name + last name initial
+  return `${parts[0][0]}. ${parts[1]} ${parts[2]?.[0] || ""}.`.toUpperCase();
+}
+
 export default function AsignarCliente({ groups, subjects, teachers, assignments: initialAssignments }: Props) {
   const [selectedGrade, setSelectedGrade] = useState<number | null>(null);
   const [assignments, setAssignments] = useState<Assignment[]>(initialAssignments);
@@ -52,60 +60,67 @@ export default function AsignarCliente({ groups, subjects, teachers, assignments
     return subjects.filter((s) => s.grade === selectedGrade);
   }, [subjects, selectedGrade]);
 
-  // Build assignment map: `${group_id}-${subject_id}` -> teacher_id
+  // Build assignment map: `${group_id}-${subject_id}` -> array of assignments
   const assignmentMap = useMemo(() => {
-    const map: Record<string, { id: string; teacher_id: string }> = {};
+    const map: Record<string, { id: string; teacher_id: string }[]> = {};
     for (const a of assignments) {
-      map[`${a.group_id}-${a.subject_id}`] = { id: a.id, teacher_id: a.teacher_id };
+      const key = `${a.group_id}-${a.subject_id}`;
+      if (!map[key]) map[key] = [];
+      map[key].push({ id: a.id, teacher_id: a.teacher_id });
     }
     return map;
   }, [assignments]);
 
-  const getTeacherId = (groupId: string, subjectId: string) => {
-    return assignmentMap[`${groupId}-${subjectId}`]?.teacher_id || "";
+  // Teacher lookup
+  const teacherById = useMemo(() => {
+    const map: Record<string, Teacher> = {};
+    for (const t of teachers) map[t.id] = t;
+    return map;
+  }, [teachers]);
+
+  const getAssignments = (groupId: string, subjectId: string) => {
+    return assignmentMap[`${groupId}-${subjectId}`] || [];
   };
 
-  const handleAssign = useCallback(async (groupId: string, subjectId: string, teacherId: string) => {
+  // Add a teacher to a group-subject
+  const handleAdd = useCallback(async (groupId: string, subjectId: string, teacherId: string) => {
+    if (!teacherId) return;
     const key = `${groupId}-${subjectId}`;
     setSaving(key);
     try {
-      const existing = assignmentMap[key];
-      if (teacherId === "") {
-        // Remove assignment
-        if (existing) {
-          await fetch("/api/admin/assignments", {
-            method: "DELETE",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ teacher_id: existing.teacher_id, group_id: groupId, subject_id: subjectId }),
-          });
-          setAssignments((prev) => prev.filter((a) => !(a.group_id === groupId && a.subject_id === subjectId)));
-        }
-      } else {
-        if (existing) {
-          // Delete old, create new
-          await fetch("/api/admin/assignments", {
-            method: "DELETE",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ teacher_id: existing.teacher_id, group_id: groupId, subject_id: subjectId }),
-          });
-        }
-        const res = await fetch("/api/admin/assignments", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ teacher_id: teacherId, group_id: groupId, subject_id: subjectId }),
-        });
-        const data = await res.json();
-        setAssignments((prev) => {
-          const filtered = prev.filter((a) => !(a.group_id === groupId && a.subject_id === subjectId));
-          return [...filtered, { id: data.id || crypto.randomUUID(), teacher_id: teacherId, group_id: groupId, subject_id: subjectId }];
-        });
+      const res = await fetch("/api/admin/assignments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ teacher_id: teacherId, group_id: groupId, subject_id: subjectId }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setAssignments((prev) => [...prev, { id: data.id || crypto.randomUUID(), teacher_id: teacherId, group_id: groupId, subject_id: subjectId }]);
       }
     } catch (err) {
-      console.error("Error saving assignment:", err);
+      console.error("Error adding assignment:", err);
     } finally {
       setSaving(null);
     }
-  }, [assignmentMap]);
+  }, []);
+
+  // Remove a specific assignment by its ID
+  const handleRemove = useCallback(async (assignmentId: string, groupId: string, subjectId: string) => {
+    const key = `${groupId}-${subjectId}`;
+    setSaving(key);
+    try {
+      await fetch("/api/admin/assignments", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: assignmentId }),
+      });
+      setAssignments((prev) => prev.filter((a) => a.id !== assignmentId));
+    } catch (err) {
+      console.error("Error removing assignment:", err);
+    } finally {
+      setSaving(null);
+    }
+  }, []);
 
   // For bulk assign — need to know which grade section owns the bulk subject
   const bulkGradeGroups = useMemo(() => {
@@ -121,7 +136,11 @@ export default function AsignarCliente({ groups, subjects, teachers, assignments
     setSaving("bulk");
     try {
       for (const g of bulkGradeGroups) {
-        await handleAssign(g.id, bulkSubject, bulkTeacher);
+        // Only add if not already assigned
+        const existing = getAssignments(g.id, bulkSubject);
+        if (!existing.some((a) => a.teacher_id === bulkTeacher)) {
+          await handleAdd(g.id, bulkSubject, bulkTeacher);
+        }
       }
     } finally {
       setSaving(null);
@@ -129,7 +148,7 @@ export default function AsignarCliente({ groups, subjects, teachers, assignments
       setBulkSubject(null);
       setBulkTeacher("");
     }
-  }, [bulkSubject, bulkTeacher, bulkGradeGroups, handleAssign]);
+  }, [bulkSubject, bulkTeacher, bulkGradeGroups, handleAdd, getAssignments]);
 
   const openBulkModal = (subjectId: string) => {
     setBulkSubject(subjectId);
@@ -156,15 +175,72 @@ export default function AsignarCliente({ groups, subjects, teachers, assignments
     for (const sec of gradeSections) {
       total += sec.groups.length * sec.subjects.length;
       for (const g of sec.groups) {
-        filled += sec.subjects.filter((s) => getTeacherId(g.id, s.id) !== "").length;
+        filled += sec.subjects.filter((s) => getAssignments(g.id, s.id).length > 0).length;
       }
     }
     return { totalCells: total, filledCells: filled };
-  }, [gradeSections, getTeacherId]);
+  }, [gradeSections, assignmentMap]);
   const pct = totalCells > 0 ? Math.round((filledCells / totalCells) * 100) : 0;
 
   // Mobile subject for card view
   const mobileFilteredSubject = mobileSubject ? subjects.find((s) => s.id === mobileSubject) : null;
+
+  /** Render the multi-teacher cell content */
+  const renderCell = (groupId: string, subjectId: string) => {
+    const key = `${groupId}-${subjectId}`;
+    const assigned = getAssignments(groupId, subjectId);
+    const isSaving = saving === key;
+    const assignedIds = new Set(assigned.map((a) => a.teacher_id));
+    const availableTeachers = teachers.filter((t) => !assignedIds.has(t.id));
+
+    return (
+      <div className={`flex flex-wrap items-center gap-1 min-w-[130px] ${isSaving ? "opacity-50" : ""}`}>
+        {assigned.map((a) => {
+          const t = teacherById[a.teacher_id];
+          if (!t) return null;
+          const label = shortName(t.full_name);
+          const roleTag = ROLE_LABEL[t.role];
+          return (
+            <span
+              key={a.id}
+              className="inline-flex items-center gap-0.5 bg-indigo-50 text-indigo-700 text-[10px] font-medium rounded-md px-1.5 py-0.5 leading-tight"
+              title={`${t.full_name}${roleTag ? ` ${roleTag}` : ""}`}
+            >
+              {label}{roleTag ? ` ${roleTag}` : ""}
+              <button
+                onClick={() => handleRemove(a.id, groupId, subjectId)}
+                disabled={isSaving}
+                className="ml-0.5 text-indigo-400 hover:text-red-500 font-bold leading-none"
+                title="Quitar"
+              >
+                ×
+              </button>
+            </span>
+          );
+        })}
+        {availableTeachers.length > 0 && (
+          <select
+            value=""
+            onChange={(e) => { if (e.target.value) handleAdd(groupId, subjectId, e.target.value); }}
+            disabled={isSaving}
+            className={`text-[10px] rounded-md border px-1 py-0.5 transition-colors ${
+              assigned.length === 0
+                ? "border-amber-200 bg-amber-50/50 text-slate-400 w-full"
+                : "border-slate-200 bg-white text-indigo-500 w-[28px] cursor-pointer"
+            } focus:ring-1 focus:ring-indigo-300 focus:border-indigo-300`}
+            title="Agregar maestro"
+          >
+            <option value="">{assigned.length === 0 ? "—" : "+"}</option>
+            {availableTeachers.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.full_name}{ROLE_LABEL[t.role] ? ` ${ROLE_LABEL[t.role]}` : ""}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-4">
@@ -229,7 +305,7 @@ export default function AsignarCliente({ groups, subjects, teachers, assignments
           const gradeLabel = sec.grade === 1 ? "text-blue-600" : sec.grade === 2 ? "text-emerald-600" : "text-purple-600";
           // Per-section stats
           const secTotal = sec.groups.length * sec.subjects.length;
-          const secFilled = sec.groups.reduce((acc, g) => acc + sec.subjects.filter((s) => getTeacherId(g.id, s.id) !== "").length, 0);
+          const secFilled = sec.groups.reduce((acc, g) => acc + sec.subjects.filter((s) => getAssignments(g.id, s.id).length > 0).length, 0);
           const secPct = secTotal > 0 ? Math.round((secFilled / secTotal) * 100) : 0;
 
           return (
@@ -252,7 +328,7 @@ export default function AsignarCliente({ groups, subjects, teachers, assignments
                         Grupo
                       </th>
                       {sec.subjects.map((s) => (
-                        <th key={s.id} className="text-center px-1.5 py-2.5 font-medium text-slate-600 min-w-[130px]">
+                        <th key={s.id} className="text-center px-1.5 py-2.5 font-medium text-slate-600 min-w-[150px]">
                           <div className="flex flex-col items-center gap-0.5">
                             <span title={s.name}>{s.short_name || s.name}</span>
                             <button
@@ -270,7 +346,7 @@ export default function AsignarCliente({ groups, subjects, teachers, assignments
                   <tbody>
                     {sec.groups.map((g) => {
                       const gradeColor = g.grade === 1 ? "text-blue-600" : g.grade === 2 ? "text-emerald-600" : "text-purple-600";
-                      const hasEmpty = sec.subjects.some((s) => getTeacherId(g.id, s.id) === "");
+                      const hasEmpty = sec.subjects.some((s) => getAssignments(g.id, s.id).length === 0);
                       if (soloSinMaestro && !hasEmpty) return null;
                       return (
                         <tr key={g.id} className="border-b border-slate-100 hover:bg-slate-50/50">
@@ -278,29 +354,11 @@ export default function AsignarCliente({ groups, subjects, teachers, assignments
                             {g.grade}°{g.letter}
                           </td>
                           {sec.subjects.map((s) => {
-                            const tid = getTeacherId(g.id, s.id);
-                            const key = `${g.id}-${s.id}`;
-                            const isSaving = saving === key;
-                            if (soloSinMaestro && tid !== "") return <td key={s.id} className="px-1 py-1" />;
+                            const assigned = getAssignments(g.id, s.id);
+                            if (soloSinMaestro && assigned.length > 0) return <td key={s.id} className="px-1 py-1" />;
                             return (
                               <td key={s.id} className="px-1 py-1">
-                                <select
-                                  value={tid}
-                                  onChange={(e) => handleAssign(g.id, s.id, e.target.value)}
-                                  disabled={isSaving}
-                                  className={`w-full text-[11px] rounded-md border px-1.5 py-1 transition-colors ${
-                                    tid === ""
-                                      ? "border-amber-200 bg-amber-50/50 text-slate-400"
-                                      : "border-slate-200 bg-white text-slate-700"
-                                  } ${isSaving ? "opacity-50" : ""} focus:ring-1 focus:ring-indigo-300 focus:border-indigo-300`}
-                                >
-                                  <option value="">—</option>
-                                  {teachers.map((t) => (
-                                    <option key={t.id} value={t.id}>
-                                      {t.full_name}{ROLE_LABEL[t.role] ? ` ${ROLE_LABEL[t.role]}` : ""}
-                                    </option>
-                                  ))}
-                                </select>
+                                {renderCell(g.id, s.id)}
                               </td>
                             );
                           })}
@@ -344,24 +402,37 @@ export default function AsignarCliente({ groups, subjects, teachers, assignments
               </button>
             </div>
             {groups.filter((g) => g.grade === mobileFilteredSubject.grade).map((g) => {
-              const tid = getTeacherId(g.id, mobileFilteredSubject.id);
-              if (soloSinMaestro && tid !== "") return null;
+              const assigned = getAssignments(g.id, mobileFilteredSubject.id);
+              if (soloSinMaestro && assigned.length > 0) return null;
               const gradeColor = g.grade === 1 ? "text-blue-600" : g.grade === 2 ? "text-emerald-600" : "text-purple-600";
               return (
-                <div key={g.id} className="flex items-center gap-3 bg-white rounded-lg border border-slate-200 px-3 py-2">
-                  <span className={`font-semibold text-sm ${gradeColor} min-w-[36px]`}>{g.grade}°{g.letter}</span>
-                  <select
-                    value={tid}
-                    onChange={(e) => handleAssign(g.id, mobileFilteredSubject.id, e.target.value)}
-                    className={`flex-1 text-xs rounded-md border px-2 py-1.5 ${
-                      tid === "" ? "border-amber-200 bg-amber-50/50 text-slate-400" : "border-slate-200 bg-white text-slate-700"
-                    } focus:ring-1 focus:ring-indigo-300`}
-                  >
-                    <option value="">— Sin maestro —</option>
-                    {teachers.map((t) => (
-                      <option key={t.id} value={t.id}>{t.full_name}{ROLE_LABEL[t.role] ? ` ${ROLE_LABEL[t.role]}` : ""}</option>
-                    ))}
-                  </select>
+                <div key={g.id} className="bg-white rounded-lg border border-slate-200 px-3 py-2 space-y-1.5">
+                  <span className={`font-semibold text-sm ${gradeColor}`}>{g.grade}°{g.letter}</span>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {assigned.map((a) => {
+                      const t = teacherById[a.teacher_id];
+                      if (!t) return null;
+                      return (
+                        <span key={a.id} className="inline-flex items-center gap-1 bg-indigo-50 text-indigo-700 text-xs font-medium rounded-md px-2 py-0.5">
+                          {t.full_name}{ROLE_LABEL[t.role] ? ` ${ROLE_LABEL[t.role]}` : ""}
+                          <button
+                            onClick={() => handleRemove(a.id, g.id, mobileFilteredSubject.id)}
+                            className="text-indigo-400 hover:text-red-500 font-bold"
+                          >×</button>
+                        </span>
+                      );
+                    })}
+                    <select
+                      value=""
+                      onChange={(e) => { if (e.target.value) handleAdd(g.id, mobileFilteredSubject.id, e.target.value); }}
+                      className="text-xs rounded-md border border-slate-200 bg-white text-indigo-500 px-2 py-1 focus:ring-1 focus:ring-indigo-300"
+                    >
+                      <option value="">+ Agregar</option>
+                      {teachers.filter((t) => !assigned.some((a) => a.teacher_id === t.id)).map((t) => (
+                        <option key={t.id} value={t.id}>{t.full_name}{ROLE_LABEL[t.role] ? ` ${ROLE_LABEL[t.role]}` : ""}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               );
             })}
@@ -373,10 +444,12 @@ export default function AsignarCliente({ groups, subjects, teachers, assignments
       {showBulkModal && bulkSubject && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
           <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full mx-4 p-5 space-y-4">
-            <h3 className="text-base font-bold text-slate-800">Llenar columna</h3>
+            <h3 className="text-base font-bold text-slate-800">Agregar maestro a columna</h3>
             <p className="text-xs text-slate-500">
-              Asignar un maestro a <strong>{subjects.find((s) => s.id === bulkSubject)?.name}</strong> en
+              Agregar un maestro a <strong>{subjects.find((s) => s.id === bulkSubject)?.name}</strong> en
               {` todos los grupos de ${subjects.find((s) => s.id === bulkSubject)?.grade}°`}.
+              <br />
+              <span className="text-slate-400">Si ya está asignado en un grupo, se omite.</span>
             </p>
             <select
               value={bulkTeacher}
@@ -400,7 +473,7 @@ export default function AsignarCliente({ groups, subjects, teachers, assignments
                 disabled={!bulkTeacher || saving === "bulk"}
                 className="px-4 py-2 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-lg transition-colors"
               >
-                {saving === "bulk" ? "Guardando…" : "Asignar a todos"}
+                {saving === "bulk" ? "Guardando…" : "Agregar a todos"}
               </button>
             </div>
           </div>

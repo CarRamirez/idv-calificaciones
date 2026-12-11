@@ -76,10 +76,12 @@ export default async function CapturaPage() {
     .from("teacher_assignments")
     .select("teacher_id, group_id, subject_id, profiles!inner(full_name)");
 
-  const teacherMap: Record<string, string> = {};
+  const teacherMap: Record<string, string[]> = {};
   (assignmentsRaw ?? []).forEach((a: any) => {
-    teacherMap[`${a.group_id}-${a.subject_id}`] =
-      (a.profiles as any)?.full_name ?? "—";
+    const key = `${a.group_id}-${a.subject_id}`;
+    const name = (a.profiles as any)?.full_name ?? "—";
+    if (!teacherMap[key]) teacherMap[key] = [];
+    if (!teacherMap[key].includes(name)) teacherMap[key].push(name);
   });
 
   /* ── Active students per group (count) ── */
@@ -114,7 +116,7 @@ export default async function CapturaPage() {
       const groupStudents = (studentsRaw ?? []).filter((s: any) => s.group_id === g.id);
       for (const s of subjects) {
         // Show if teacher assigned OR subject grade matches group grade
-        if (!teacherMap[`${g.id}-${s.id}`] && s.grade !== g.grade) continue;
+        if (!(teacherMap[`${g.id}-${s.id}`]?.length) && s.grade !== g.grade) continue;
         const total = groupStudents.length;
         let captured = 0;
         for (const st of groupStudents) {

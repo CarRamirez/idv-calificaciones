@@ -12,7 +12,7 @@ type Props = {
   groups: Group[];
   subjects: Subject[];
   avance: Avance[];
-  teacherMap: Record<string, string>; // "groupId-subjectId" → teacher name
+  teacherMap: Record<string, string[]>; // "groupId-subjectId" → teacher names
   studentCounts: Record<string, number>; // groupId → count
 };
 
@@ -153,7 +153,7 @@ export default function CapturaCliente({ groups, subjects, avance, teacherMap, s
         const c = GRADO_COLOR[g.grade];
         const count = studentCounts[g.id] ?? 0;
         const gradeSubjects = subjects
-          .filter(s => s.grade === g.grade && (avance.some(a => a.group_id === g.id && a.subject_id === s.id) || teacherMap[`${g.id}-${s.id}`] !== undefined))
+          .filter(s => s.grade === g.grade && (avance.some(a => a.group_id === g.id && a.subject_id === s.id) || teacherMap[`${g.id}-${s.id}`]?.length))
           .sort((a, b) => {
             const aCurr = a.counts_for_avg !== false ? 0 : 1;
             const bCurr = b.counts_for_avg !== false ? 0 : 1;
@@ -179,7 +179,8 @@ export default function CapturaCliente({ groups, subjects, avance, teacherMap, s
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {gradeSubjects.map(s => {
                 const a = avanceMap.get(`${g.id}-${s.id}`);
-                const prof = teacherMap[`${g.id}-${s.id}`];
+                const profArr = teacherMap[`${g.id}-${s.id}`];
+                const prof = profArr?.length ? profArr.join(", ") : null;
                 return (
                   <Link key={s.id} prefetch={false} href={`/captura/${g.id}/${s.id}`}
                     className="card group flex flex-col gap-3 rounded-2xl p-4 hover:shadow-md transition-shadow">
@@ -218,7 +219,7 @@ export default function CapturaCliente({ groups, subjects, avance, teacherMap, s
               {delGrado.map(g => {
                 const count = studentCounts[g.id] ?? 0;
                 const gradeSubjects = subjects
-                  .filter(s => s.grade === g.grade && (avance.some(a => a.group_id === g.id && a.subject_id === s.id) || teacherMap[`${g.id}-${s.id}`] !== undefined))
+                  .filter(s => s.grade === g.grade && (avance.some(a => a.group_id === g.id && a.subject_id === s.id) || teacherMap[`${g.id}-${s.id}`]?.length))
                   .sort((a, b) => {
                     const aCurr = a.counts_for_avg !== false ? 0 : 1;
                     const bCurr = b.counts_for_avg !== false ? 0 : 1;
@@ -234,7 +235,8 @@ export default function CapturaCliente({ groups, subjects, avance, teacherMap, s
                     </div>
                     <div className="grid gap-1 p-2 sm:grid-cols-2">
                       {gradeSubjects.map(s => {
-                        const prof = teacherMap[`${g.id}-${s.id}`];
+                        const profArr = teacherMap[`${g.id}-${s.id}`];
+                        const prof = profArr?.length ? profArr.join(", ") : null;
                         return (
                           <Link key={s.id} prefetch={false} href={`/captura/${g.id}/${s.id}`}
                             className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/60">
