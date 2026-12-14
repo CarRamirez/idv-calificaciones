@@ -391,7 +391,7 @@ export async function GET() {
   // 3) PERIODS TIMELINE
   // ══════════════════════════════════════════════
   // ── Per-period capture progress ──
-  let periodCaptureProgress: Record<number, { entered: number; total: number }> = {};
+  const periodCaptureProgress: Record<number, { entered: number; total: number }> = {};
 
   if (groups && students) {
     // Get subjects for progress (exclude TAR, INAS, INC, TUT)
