@@ -30,13 +30,20 @@ export async function fetchAllGrades(
         .from("grades")
         .select(columns)
         .in("student_id", chunk)
+        .order("student_id")
+        .order("subject_id")
+        .order("period")
         .range(from, from + pageSize - 1);
 
       if (options?.extraFilter) {
         query = options.extraFilter(query);
       }
 
-      const { data } = await query;
+      const { data, error } = await query;
+      if (error) {
+        console.error('fetchAllGrades chunk error:', error.message);
+        break;
+      }
       if (!data || data.length === 0) break;
       allGrades = allGrades.concat(data);
       if (data.length < pageSize) break;
