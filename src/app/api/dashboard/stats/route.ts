@@ -11,7 +11,9 @@ async function fetchPaginated(supabase: any, queryBuilder: () => any): Promise<a
   let all: any[] = [];
   let from = 0;
   while (true) {
-    const { data } = await queryBuilder().range(from, from + pageSize - 1);
+    const { data, error } = await queryBuilder()
+      .range(from, from + pageSize - 1);
+    if (error) { console.error("fetchPaginated error:", error.message); break; }
     if (!data || data.length === 0) break;
     all = all.concat(data);
     if (data.length < pageSize) break;
@@ -97,6 +99,7 @@ export async function GET() {
         .select("student_id, subject_id, score")
         .eq("period", activePeriod.period_number)
         .not("score", "is", null)
+        .order("student_id")
     );
 
     const gradedSet = new Set(
@@ -187,6 +190,7 @@ export async function GET() {
         .from("grades")
         .select("student_id, subject_id, period, score")
         .not("score", "is", null)
+        .order("student_id")
     );
 
     const { data: subjects } = await supabase
@@ -386,13 +390,72 @@ export async function GET() {
   // ══════════════════════════════════════════════
   // 3) PERIODS TIMELINE
   // ══════════════════════════════════════════════
+  // ── Per-period capture progress ──
+  let periodCaptureProgress: Record<number, { entered: number; total: number }> = {};
+
+  if (groups && students) {
+    // Get subjects for progress (exclude TAR, INAS, INC, TUT)
+    const { data: progSubjects } = await supabase
+      .from("subjects")
+      .select("id, short_name, grade");
+
+    const curricularIds = new Set<string>();
+    const subjectCountByGrade: Record<number, number> = {};
+    (progSubjects || []).forEach((s: any) => {
+      if (!EXCLUDED_FROM_PROGRESS.has(s.short_name)) {
+        curricularIds.add(s.id);
+        subjectCountByGrade[s.grade] = (subjectCountByGrade[s.grade] || 0) + 1;
+      }
+    });
+
+    // Students per grade
+    const studentsPerGrade: Record<number, number> = {};
+    (students || []).forEach((s: any) => {
+      const grp = (groups || []).find((g: any) => g.id === s.group_id);
+      if (grp) {
+        studentsPerGrade[grp.grade] = (studentsPerGrade[grp.grade] || 0) + 1;
+      }
+    });
+
+    // Total expected per period (same for all periods)
+    let totalExpectedPerPeriod = 0;
+    [1, 2, 3].forEach((grade) => {
+      totalExpectedPerPeriod += (studentsPerGrade[grade] || 0) * (subjectCountByGrade[grade] || 0);
+    });
+
+    // Count entered grades per period (only curricular subjects with non-null score)
+    const allPeriodsGrades = await fetchPaginated(supabase, () =>
+      supabase
+        .from("grades")
+        .select("period, subject_id")
+        .not("score", "is", null)
+        .order("period")
+    );
+
+    const enteredByPeriod: Record<number, number> = {};
+    allPeriodsGrades.forEach((g: any) => {
+      if (curricularIds.has(g.subject_id)) {
+        enteredByPeriod[g.period] = (enteredByPeriod[g.period] || 0) + 1;
+      }
+    });
+
+    for (let p = 1; p <= 8; p++) {
+      periodCaptureProgress[p] = {
+        entered: enteredByPeriod[p] || 0,
+        total: totalExpectedPerPeriod,
+      };
+    }
+  }
+
   const periodsTimeline = allPeriods.map((p: any) => ({
+    id: p.id,
     period_number: p.period_number,
     name: p.name,
     is_open: p.is_open,
     effectively_open: p.effectively_open,
     open_date: p.open_date,
     close_date: p.close_date,
+    capture: periodCaptureProgress[p.period_number] || { entered: 0, total: 0 },
   }));
 
   return NextResponse.json({
