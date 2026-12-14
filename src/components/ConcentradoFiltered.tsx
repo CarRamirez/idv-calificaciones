@@ -1,7 +1,9 @@
 "use client";
 
 import { formatStudentName } from "@/lib/format-name";
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useCallback } from "react";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 
 /* ── Types ── */
 type Group = { id: string; grade: number; letter: string };
@@ -133,6 +135,137 @@ export default function ConcentradoFiltered({ groups, allSubjects, allStudents, 
   const subjectTitle = selectedSubjectId === "all"
     ? "Todas las materias"
     : displaySubjects[0]?.name ?? "";
+
+  /* ── PDF generation (client-side) ── */
+  const handleDownloadPDF = useCallback(() => {
+    if (!selectedGroup || displaySubjects.length === 0) return;
+
+    const groupLabel = `${selectedGroup.grade}° "${selectedGroup.letter}"`;
+    const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "letter" });
+    const pageW = doc.internal.pageSize.getWidth();
+
+    // Header
+    doc.setFontSize(13);
+    doc.setFont("helvetica", "bold");
+    doc.text(`Concentrado — ${groupLabel} — ${filterTitle}`, pageW / 2, 12, { align: "center" });
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "normal");
+    doc.text(`Instituto Don Vasco — Secundaria  •  Ciclo 2026-2027  •  ${new Date().toLocaleDateString("es-MX", { dateStyle: "long" })}`, pageW / 2, 17, { align: "center" });
+
+    // Build table data based on filterMode
+    let head: string[][] = [];
+    let body: (string | number)[][] = [];
+    const styles: Record<number, Record<number, { fillColor?: [number, number, number] }>> = {};
+
+    function semaforo(score: number | null): [number, number, number] | undefined {
+      if (score === null) return undefined;
+      if (score < 7) return [254, 226, 226];   // red-100
+      if (score < 8) return [254, 243, 199];   // yellow-100
+      return [209, 250, 229];                   // green-100
+    }
+
+    if (filterMode === "month") {
+      head = [["N°", "Alumno", ...displaySubjects.flatMap(s => [s.short_name, "IA"])]];
+      body = studentsForGroup.map((st, idx) => {
+        const row: (string | number)[] = [st.list_num, formatStudentName(st.full_name)];
+        displaySubjects.forEach(s => {
+          const score = getScore(st.id, s.id, selectedPeriod);
+          const abs = gradeMap[st.id]?.[s.id]?.[selectedPeriod]?.absences ?? 0;
+          row.push(score !== null ? Math.round(score) : "—");
+          row.push(abs || "");
+          const fill = semaforo(score);
+          if (fill) {
+            if (!styles[idx]) styles[idx] = {};
+            styles[idx][row.length - 2] = { fillColor: fill };
+          }
+        });
+        return row;
+      });
+    } else if (filterMode === "trimester" && activeTrimester) {
+      const subHead = ["N°", "Alumno"];
+      displaySubjects.forEach(s => {
+        activeTrimester.periods.forEach(p => { subHead.push(PERIODS.find(pp => pp.id === p)?.short ?? `P${p}`); subHead.push("IA"); });
+        subHead.push("Prom."); subHead.push("IA");
+      });
+      subHead.push("Prom. Trim.");
+      head = [subHead];
+
+      body = studentsForGroup.map((st, idx) => {
+        const row: (string | number)[] = [st.list_num, formatStudentName(st.full_name)];
+        displaySubjects.forEach(s => {
+          activeTrimester.periods.forEach(p => {
+            const score = getScore(st.id, s.id, p);
+            const abs = gradeMap[st.id]?.[s.id]?.[p]?.absences ?? 0;
+            row.push(score !== null ? Math.round(score) : "—");
+            row.push(abs || "");
+            const fill = semaforo(score);
+            if (fill) { if (!styles[idx]) styles[idx] = {}; styles[idx][row.length - 2] = { fillColor: fill }; }
+          });
+          const avg = getTrimesterAvg(st.id, s.id, activeTrimester.periods);
+          const totalAbs = activeTrimester.periods.reduce((sum, p) => sum + (gradeMap[st.id]?.[s.id]?.[p]?.absences ?? 0), 0);
+          row.push(avg !== null ? Math.round(avg) : "—");
+          row.push(totalAbs || "");
+          const fill = semaforo(avg);
+          if (fill) { if (!styles[idx]) styles[idx] = {}; styles[idx][row.length - 2] = { fillColor: fill }; }
+        });
+        // Prom. Trimestral general
+        const avgs = allSubjects.filter(s => s.grade === selectedGroup.grade && s.counts_for_avg)
+          .map(s => getTrimesterAvg(st.id, s.id, activeTrimester.periods)).filter((a): a is number => a !== null);
+        const genAvg = avgs.length > 0 ? avgs.reduce((a, b) => a + b, 0) / avgs.length : null;
+        row.push(genAvg !== null ? (Math.round(genAvg * 10) / 10).toString() : "—");
+        const fill = semaforo(genAvg);
+        if (fill) { if (!styles[idx]) styles[idx] = {}; styles[idx][row.length - 1] = { fillColor: fill }; }
+        return row;
+      });
+    } else {
+      // General
+      head = [["N°", "Alumno", ...displaySubjects.flatMap(s => [s.short_name, "IA"]), "Prom. Gral."]];
+      body = studentsForGroup.map((st, idx) => {
+        const row: (string | number)[] = [st.list_num, formatStudentName(st.full_name)];
+        displaySubjects.forEach(s => {
+          const final = getSubjectFinal(st.id, s.id);
+          const totalAbs = [1,2,3,4,5,6,7,8].reduce((sum, p) => sum + (gradeMap[st.id]?.[s.id]?.[p]?.absences ?? 0), 0);
+          row.push(final !== null ? Math.round(final) : "—");
+          row.push(totalAbs || "");
+          const fill = semaforo(final);
+          if (fill) { if (!styles[idx]) styles[idx] = {}; styles[idx][row.length - 2] = { fillColor: fill }; }
+        });
+        const avgs = allSubjects.filter(s => s.grade === selectedGroup.grade && s.counts_for_avg)
+          .map(s => getSubjectFinal(st.id, s.id)).filter((a): a is number => a !== null);
+        const genAvg = avgs.length > 0 ? avgs.reduce((a, b) => a + b, 0) / avgs.length : null;
+        row.push(genAvg !== null ? (Math.round(genAvg * 10) / 10).toString() : "—");
+        const fill = semaforo(genAvg);
+        if (fill) { if (!styles[idx]) styles[idx] = {}; styles[idx][row.length - 1] = { fillColor: fill }; }
+        return row;
+      });
+    }
+
+    autoTable(doc, {
+      startY: 20,
+      head,
+      body,
+      theme: "grid",
+      headStyles: { fillColor: [29, 78, 158], fontSize: 6, halign: "center", cellPadding: 1.5 },
+      bodyStyles: { fontSize: 6, cellPadding: 1.2 },
+      columnStyles: { 0: { halign: "center", cellWidth: 7 }, 1: { cellWidth: 35 } },
+      styles: { overflow: "linebreak", lineWidth: 0.15, lineColor: [200, 200, 200] },
+      didParseCell: (data: any) => {
+        if (data.section === "body") {
+          const colIdx = data.column.index;
+          const rowIdx = data.row.index;
+          if (colIdx > 1) data.cell.styles.halign = "center";
+          if (styles[rowIdx]?.[colIdx]) {
+            data.cell.styles.fillColor = styles[rowIdx][colIdx].fillColor;
+          }
+        }
+      },
+      margin: { left: 5, right: 5 },
+    });
+
+    const modeLabel = filterMode === "month" ? PERIODS.find(p => p.id === selectedPeriod)?.short ?? "P"
+      : filterMode === "trimester" ? `T${selectedTrimester}` : "General";
+    doc.save(`Concentrado_${selectedGroup.grade}${selectedGroup.letter}_${modeLabel}_${new Date().toISOString().slice(0, 10)}.pdf`);
+  }, [selectedGroup, displaySubjects, studentsForGroup, filterMode, selectedPeriod, selectedTrimester, activeTrimester, gradeMap, allSubjects, filterTitle, getScore, getTrimesterAvg, getSubjectFinal]);
 
   return (
     <div>
@@ -284,6 +417,15 @@ export default function ConcentradoFiltered({ groups, allSubjects, allStudents, 
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
               Descargar Excel
+            </button>
+            <button
+              onClick={handleDownloadPDF}
+              className="btn-secondary text-sm flex items-center gap-2 !border-red-200 !text-red-700 hover:!bg-red-50 hover:!border-red-300"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+              </svg>
+              Descargar PDF
             </button>
             <button
               onClick={() => window.print()}
