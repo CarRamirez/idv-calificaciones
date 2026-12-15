@@ -3,7 +3,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendPeriodNotification } from "@/lib/email";
 
-const ADMIN_ROLES = ["superadmin", "admin", "direccion"];
+const ADMIN_ROLES = ["superadmin", "admin", "direccion", "secretaria"];
 
 export async function POST(req: Request) {
   try {
