@@ -423,18 +423,20 @@ export async function GET() {
       totalExpectedPerPeriod += (studentsPerGrade[grade] || 0) * (subjectCountByGrade[grade] || 0);
     });
 
-    // Count entered grades per period (only curricular subjects with non-null score)
+    // Count entered grades per period (only curricular subjects with non-null score, only active students)
+    const activeStudentIds = new Set((students || []).map((s: any) => s.id));
+
     const allPeriodsGrades = await fetchPaginated(supabase, () =>
       supabase
         .from("grades")
-        .select("period, subject_id")
+        .select("period, subject_id, student_id")
         .not("score", "is", null)
         .order("period")
     );
 
     const enteredByPeriod: Record<number, number> = {};
     allPeriodsGrades.forEach((g: any) => {
-      if (curricularIds.has(g.subject_id)) {
+      if (curricularIds.has(g.subject_id) && activeStudentIds.has(g.student_id)) {
         enteredByPeriod[g.period] = (enteredByPeriod[g.period] || 0) + 1;
       }
     });
