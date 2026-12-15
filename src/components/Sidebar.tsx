@@ -126,6 +126,8 @@ export default function Sidebar({ userRole, permissions, colapsado, drawer = fal
 
   const activo = (href: string) => {
     if (href === "/dashboard") return ruta === "/dashboard";
+    // Exact match for section landing pages that share a prefix with sub-routes
+    if (href === "/checador" || href === "/admin") return ruta === href;
     return ruta === href || ruta.startsWith(href + "/");
   };
 

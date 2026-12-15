@@ -1,26 +1,12 @@
 "use client";
 
 import { formatStudentName } from "@/lib/format-name";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
-import BoletaView from "./BoletaView";
 
 type Group = { id: string; grade: number; letter: string };
 type Student = { id: string; full_name: string; list_num: number };
-
-type BoletaData = {
-  student: { id: string; full_name: string; list_num: number };
-  group: { grade: number; letter: string };
-  subjects: {
-    id: string;
-    name: string;
-    short_name: string;
-    counts_for_avg: boolean;
-    sort_order: number;
-  }[];
-  gradeMap: Record<string, Record<number, { score: number | null; absences: number }>>;
-};
 
 const GRADO_COLOR: Record<number, { texto: string; fondo: string; borde: string; barra: string }> = {
   1: { texto: "text-blue-700 dark:text-blue-300", fondo: "bg-blue-50 dark:bg-blue-500/10", borde: "border-blue-200 dark:border-blue-500/30", barra: "bg-blue-500" },
@@ -35,10 +21,6 @@ export default function BoletaSelector({ groups }: { groups: Group[] }) {
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(false);
 
-  // Preview state
-  const [selectedStudent, setSelectedStudent] = useState<string>("");
-  const [boletaData, setBoletaData] = useState<BoletaData | null>(null);
-  const [loadingBoleta, setLoadingBoleta] = useState(false);
 
   const grados = Array.from(new Set(groups.map(g => g.grade))).sort();
   const sortedGroups = [...groups].sort((a, b) => a.grade - b.grade || a.letter.localeCompare(b.letter));
@@ -46,10 +28,8 @@ export default function BoletaSelector({ groups }: { groups: Group[] }) {
   const selectedGroup = groups.find(g => g.id === grupo);
 
   useEffect(() => {
-    if (!grupo) { setStudents([]); setSelectedStudent(""); setBoletaData(null); return; }
+    if (!grupo) { setStudents([]); return; }
     setLoading(true);
-    setSelectedStudent("");
-    setBoletaData(null);
     supabase
       .from("students")
       .select("id, full_name, list_num")
@@ -62,29 +42,7 @@ export default function BoletaSelector({ groups }: { groups: Group[] }) {
       });
   }, [grupo, supabase]);
 
-  const fetchBoleta = useCallback(async (studentId: string) => {
-    if (!studentId) { setBoletaData(null); return; }
-    setLoadingBoleta(true);
-    try {
-      const res = await fetch(`/api/boleta?studentId=${studentId}`);
-      if (res.ok) {
-        const data = await res.json();
-        setBoletaData(data);
-      }
-    } catch (err) {
-      console.error("Error fetching boleta:", err);
-    } finally {
-      setLoadingBoleta(false);
-    }
-  }, []);
 
-  useEffect(() => {
-    if (selectedStudent) {
-      fetchBoleta(selectedStudent);
-    } else {
-      setBoletaData(null);
-    }
-  }, [selectedStudent, fetchBoleta]);
 
   const seg = (activo: boolean) =>
     `rounded-lg px-3 py-1.5 text-sm font-semibold transition ${activo ? "bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white" : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"}`;
@@ -145,79 +103,18 @@ export default function BoletaSelector({ groups }: { groups: Group[] }) {
                     <span className="block text-sm text-slate-500">{loading ? "Cargando..." : `${students.length} alumnos`}</span>
                   </span>
                 </div>
-                <div className="flex items-center gap-3 flex-wrap">
-                  {/* Student dropdown for preview */}
-                  {!loading && students.length > 0 && (
-                    <div className="flex items-center gap-2">
-                      <label htmlFor="preview-student" className="text-xs font-medium text-slate-500 whitespace-nowrap">
-                        Vista previa:
-                      </label>
-                      <select
-                        id="preview-student"
-                        value={selectedStudent}
-                        onChange={(e) => setSelectedStudent(e.target.value)}
-                        className="input-field text-sm py-1.5 pr-8 max-w-[14rem] sm:max-w-xs"
-                      >
-                        <option value="">— Seleccionar alumno —</option>
-                        {students.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.list_num}. {formatStudentName(s.full_name)}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-                  {students.length > 0 && (
-                    <Link href={`/boleta/grupo/${grupo}`}
-                      className="btn-primary rounded-xl text-sm px-4 py-2.5 inline-flex items-center gap-2">
-                      🖨️ Grupo completo ({students.length})
-                    </Link>
-                  )}
-                </div>
+                {students.length > 0 && (
+                  <Link href={`/boleta/grupo/${grupo}`}
+                    className="btn-primary rounded-xl text-sm px-4 py-2.5 inline-flex items-center gap-2">
+                    🖨️ Grupo completo ({students.length})
+                  </Link>
+                )}
               </div>
             );
           })()}
 
-          {/* ── Inline boleta preview ── */}
-          {loadingBoleta && (
-            <div className="card p-8 text-center text-slate-400">
-              <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-slate-300 border-t-blue-600" />
-              <p className="mt-2 text-sm">Cargando boleta...</p>
-            </div>
-          )}
-
-          {boletaData && !loadingBoleta && (
-            <div className="card rounded-2xl p-4 sm:p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                    {formatStudentName(boletaData.student.full_name)}
-                  </h2>
-                  <p className="text-sm text-slate-500">
-                    {boletaData.group.grade}°{boletaData.group.letter} · N° Lista: {boletaData.student.list_num}
-                  </p>
-                </div>
-                <Link
-                  href={`/boleta/${boletaData.student.id}`}
-                  className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1"
-                >
-                  Abrir boleta completa
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                  </svg>
-                </Link>
-              </div>
-              <BoletaView
-                student={boletaData.student}
-                group={boletaData.group}
-                subjects={boletaData.subjects}
-                gradeMap={boletaData.gradeMap}
-              />
-            </div>
-          )}
-
           {/* Student list */}
-          {!selectedStudent && !loadingBoleta && (
+          {(
             <>
               {loading ? (
                 <div className="card p-8 text-center text-slate-400">
@@ -232,7 +129,7 @@ export default function BoletaSelector({ groups }: { groups: Group[] }) {
                 <div className="card overflow-hidden rounded-2xl">
                   <div className="divide-y divide-slate-100 dark:divide-slate-800">
                     {students.map((s, i) => (
-                      <button key={s.id} onClick={() => setSelectedStudent(s.id)}
+                      <a key={s.id} href={"/boleta/" + s.id}
                         className="w-full flex items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors group text-left">
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                           {i + 1}
@@ -245,7 +142,7 @@ export default function BoletaSelector({ groups }: { groups: Group[] }) {
                         <svg className="w-4 h-4 text-slate-300 group-hover:text-blue-500 group-hover:translate-x-0.5 transition-all shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                         </svg>
-                      </button>
+                      </a>
                     ))}
                   </div>
                 </div>
