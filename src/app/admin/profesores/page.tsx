@@ -344,6 +344,56 @@ export default function AdminProfesoresPage() {
     ? subjects.filter((s) => s.grade === selectedGroupObj.grade)
     : [];
 
+  // --- Helper functions for card UI ---
+  function getInitials(name: string): string {
+    const parts = name.trim().split(/\s+/);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return (parts[0]?.[0] || "?").toUpperCase();
+  }
+
+  function getRoleBadge(role?: string) {
+    const map: Record<string, { label: string; bg: string; text: string }> = {
+      superadmin: { label: "Superadmin", bg: "bg-purple-100", text: "text-purple-700" },
+      admin: { label: "Admin", bg: "bg-purple-100", text: "text-purple-700" },
+      direccion: { label: "Dirección", bg: "bg-emerald-100", text: "text-emerald-700" },
+      profesor: { label: "Profesor", bg: "bg-teal-100", text: "text-teal-700" },
+      secretaria: { label: "Secretaría", bg: "bg-amber-100", text: "text-amber-700" },
+      visor: { label: "Visor", bg: "bg-blue-100", text: "text-blue-700" },
+    };
+    const r = map[role ?? ""] || { label: role || "—", bg: "bg-slate-100", text: "text-slate-600" };
+    return r;
+  }
+
+  function getAvatarColor(name: string): string {
+    const colors = [
+      "from-blue-500 to-blue-600",
+      "from-teal-500 to-teal-600",
+      "from-indigo-500 to-indigo-600",
+      "from-emerald-500 to-emerald-600",
+      "from-violet-500 to-violet-600",
+      "from-cyan-500 to-cyan-600",
+      "from-sky-500 to-sky-600",
+      "from-fuchsia-500 to-fuchsia-600",
+    ];
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    return colors[Math.abs(hash) % colors.length];
+  }
+
+  // Group assignments by group for card display
+  function getGroupedAssignments(teacherId: string) {
+    const ta = getTeacherAssignments(teacherId);
+    const grouped: Record<string, { groupId: string; label: string; subjects: { id: string; name: string }[] }> = {};
+    ta.forEach((a) => {
+      const gl = groupLabel(a.group_id);
+      if (!grouped[a.group_id]) {
+        grouped[a.group_id] = { groupId: a.group_id, label: gl, subjects: [] };
+      }
+      grouped[a.group_id].subjects.push({ id: a.id, name: subjectLabel(a.subject_id) });
+    });
+    return Object.values(grouped).sort((a, b) => a.label.localeCompare(b.label));
+  }
+
   if (loading || !profile) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
@@ -354,13 +404,19 @@ export default function AdminProfesoresPage() {
 
   return (
       <Navbar userName={(effectiveProfile || profile)!.full_name} userRole={(effectiveProfile || profile)!.role}>
-      <main className="page-content max-w-5xl animate-fade-in">
+      <main className="page-content max-w-6xl animate-fade-in">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 gap-3">
-          <h1 className="text-xl font-extrabold text-slate-900">Profesores</h1>
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 gap-3">
+          <div>
+            <h1 className="text-xl font-extrabold text-slate-900">Profesores</h1>
+            <p className="text-sm text-slate-500 mt-0.5">{visibleTeachers.length} usuario{visibleTeachers.length !== 1 ? "s" : ""} registrado{visibleTeachers.length !== 1 ? "s" : ""}</p>
+          </div>
           <div className="flex flex-wrap gap-2">
-            <button onClick={() => setShowNew(true)} className="btn-primary text-sm">
-              + Nuevo profesor
+            <button onClick={() => setShowNew(true)} className="btn-primary text-sm inline-flex items-center gap-1.5">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+              </svg>
+              Nuevo profesor
             </button>
             <button
               onClick={downloadTemplate}
@@ -392,95 +448,125 @@ export default function AdminProfesoresPage() {
           </div>
         </div>
 
-        {/* CSV format hint */}
+        {/* CSV error */}
         {csvError && (
           <div className="mb-4 bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-sm text-red-700">
             {csvError}
           </div>
         )}
 
-        {/* Teachers list */}
+        {/* Teachers grid */}
         {teachers.length === 0 ? (
-          <div className="card p-8 text-center text-slate-400 text-sm">
-            <p>No hay profesores registrados.</p>
-            <p className="mt-2">Usa el boton <strong>+ Nuevo profesor</strong> o carga un archivo CSV con columnas: <code className="bg-slate-100 px-1 rounded">nombre, correo, contrasena, perfil, etiqueta</code></p>
+          <div className="card p-12 text-center">
+            <div className="w-16 h-16 rounded-2xl bg-primary-50 flex items-center justify-center mx-auto mb-4">
+              <svg className="w-8 h-8 text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+              </svg>
+            </div>
+            <p className="text-slate-500 text-sm">No hay profesores registrados.</p>
+            <p className="text-xs text-slate-400 mt-2">Usa <strong>+ Nuevo profesor</strong> o carga un CSV.</p>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {visibleTeachers.map((t) => {
-              const ta = getTeacherAssignments(t.id);
+              const grouped = getGroupedAssignments(t.id);
+              const totalAssignments = getTeacherAssignments(t.id).length;
+              const badge = getRoleBadge(t.role);
               return (
-                <div key={t.id} className="card">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <div className="flex items-center gap-2 mb-0.5">
-                        <h3 className="font-bold text-slate-900 text-sm">{t.full_name}</h3>
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
-                          ["superadmin", "admin"].includes(t.role ?? "")
-                            ? "bg-purple-100 text-purple-700"
-                            : t.role === "direccion"
-                            ? "bg-emerald-100 text-emerald-700"
-                            : t.role === "profesor"
-                            ? "bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300"
-                            : t.role === "visor"
-                            ? "bg-blue-100 text-blue-700"
-                            : "bg-amber-100 text-amber-700"
-                        }`}>
-                          {t.role === "superadmin" ? "Superadmin" : t.role === "admin" ? "Admin" : t.role === "direccion" ? "Dirección" : t.role === "profesor" ? "Profesor" : t.role === "secretaria" ? "Secretaría" : t.role === "profesor"
-                            ? "bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300"
-                            : t.role === "visor" ? "Visor" : t.role}
-                        </span>
+                <div key={t.id} className="glass rounded-2xl overflow-hidden hover:shadow-lg transition-shadow duration-200">
+                  {/* Card header with avatar */}
+                  <div className="px-5 pt-5 pb-4">
+                    <div className="flex items-start gap-3.5">
+                      <div className={`w-11 h-11 rounded-xl bg-gradient-to-br ${getAvatarColor(t.full_name)} flex items-center justify-center flex-shrink-0 shadow-sm`}>
+                        <span className="text-white font-bold text-sm">{getInitials(t.full_name)}</span>
                       </div>
-                      <p className="text-xs text-slate-400">{t.email || "Sin correo"}</p>
-                      {t.label && (
-                        <p className="text-xs text-slate-500 italic mt-0.5">{t.label}</p>
-                      )}
-                      {ta.length === 0 ? (
-                        <p className="text-xs text-slate-400 mt-1">Sin materias asignadas</p>
-                      ) : (
-                        <div className="flex flex-wrap gap-1 mt-2">
-                          {ta.map((a) => (
-                            <span
-                              key={a.id}
-                              className="inline-flex items-center gap-1 bg-primary-50 text-primary-700 text-xs px-2 py-0.5 rounded-full"
-                            >
-                              {groupLabel(a.group_id)} — {subjectLabel(a.subject_id)}
-                              <button
-                                onClick={() => removeAssignment(a.id)}
-                                className="text-primary-400 hover:text-red-600 ml-0.5"
-                                title="Quitar asignacion"
-                              >
-                                x
-                              </button>
-                            </span>
-                          ))}
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-bold text-slate-900 text-sm truncate mb-0.5">{t.full_name}</h3>
+                        <div className="flex items-center gap-2">
+                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${badge.bg} ${badge.text}`}>
+                            {badge.label}
+                          </span>
+                          {totalAssignments > 0 && (
+                            <span className="text-[10px] text-slate-400">{totalAssignments} materia{totalAssignments !== 1 ? "s" : ""}</span>
+                          )}
                         </div>
-                      )}
+                        <p className="text-[11px] text-slate-400 mt-1 truncate">{t.email || "Sin correo"}</p>
+                        {t.label && (
+                          <p className="text-[11px] text-slate-500 italic truncate">{t.label}</p>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex gap-2 shrink-0 ml-4">
-                      <button
-                        onClick={() => openEditTeacher(t)}
-                        className="text-xs text-slate-600 hover:text-slate-800"
-                      >
-                        Editar
-                      </button>
-                      <button
-                        onClick={() => {
-                          setAssignTeacher(t);
-                          setAssignGroup("");
-                          setAssignSubjects([]);
-                        }}
-                        className="text-xs text-primary-600 hover:text-primary-800"
-                      >
-                        + Asignar
-                      </button>
-                      <button
-                        onClick={() => setDeleteTeacher(t)}
-                        className="text-xs text-red-600 hover:text-red-800"
-                      >
-                        Eliminar
-                      </button>
-                    </div>
+                  </div>
+
+                  {/* Assignments section */}
+                  <div className="px-5 pb-2" style={{ minHeight: "48px" }}>
+                    {grouped.length === 0 ? (
+                      <p className="text-xs text-slate-300 italic pb-3">Sin materias asignadas</p>
+                    ) : (
+                      <div className="space-y-2 pb-3">
+                        {grouped.map((g) => (
+                          <div key={g.groupId}>
+                            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{g.label}</span>
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {g.subjects.map((s) => (
+                                <span
+                                  key={s.id}
+                                  className="inline-flex items-center gap-0.5 bg-primary-50/80 text-primary-700 text-[11px] px-2 py-0.5 rounded-lg font-medium"
+                                >
+                                  {s.name}
+                                  <button
+                                    onClick={(e) => { e.stopPropagation(); removeAssignment(s.id); }}
+                                    className="text-primary-300 hover:text-red-500 ml-0.5 transition-colors"
+                                    title="Quitar"
+                                  >
+                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                    </svg>
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Card actions */}
+                  <div className="flex border-t" style={{ borderColor: "rgba(0,0,0,0.04)" }}>
+                    <button
+                      onClick={() => {
+                        setAssignTeacher(t);
+                        setAssignGroup("");
+                        setAssignSubjects([]);
+                      }}
+                      className="flex-1 py-2.5 text-xs font-semibold text-primary-600 hover:bg-primary-50/50 transition-colors flex items-center justify-center gap-1"
+                    >
+                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                      </svg>
+                      Asignar
+                    </button>
+                    <div className="w-px" style={{ background: "rgba(0,0,0,0.04)" }} />
+                    <button
+                      onClick={() => openEditTeacher(t)}
+                      className="flex-1 py-2.5 text-xs font-semibold text-slate-500 hover:bg-slate-50/80 transition-colors flex items-center justify-center gap-1"
+                    >
+                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                      </svg>
+                      Editar
+                    </button>
+                    <div className="w-px" style={{ background: "rgba(0,0,0,0.04)" }} />
+                    <button
+                      onClick={() => setDeleteTeacher(t)}
+                      className="flex-1 py-2.5 text-xs font-semibold text-red-400 hover:bg-red-50/50 hover:text-red-600 transition-colors flex items-center justify-center gap-1"
+                    >
+                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                      Eliminar
+                    </button>
                   </div>
                 </div>
               );
@@ -490,10 +576,19 @@ export default function AdminProfesoresPage() {
 
         {/* New teacher modal */}
         {showNew && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-            <div className="bg-white rounded-xl shadow-lg w-full max-w-md mx-4 p-6">
-              <h2 className="text-base font-bold text-slate-900 mb-4">Nuevo profesor</h2>
-              <div className="space-y-3">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+            <div className="glass rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden !bg-white/95">
+              <div className="px-6 py-4 border-b" style={{ borderColor: 'rgba(29,78,158,0.1)', background: 'rgba(29,78,158,0.03)' }}>
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-primary-100/80 flex items-center justify-center">
+                    <svg className="w-5 h-5 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                    </svg>
+                  </div>
+                  <h2 className="text-base font-bold text-slate-900">Nuevo profesor</h2>
+                </div>
+              </div>
+              <div className="px-6 py-5 space-y-3">
                 <div>
                   <label className="text-xs font-medium text-slate-700 mb-1 block">Nombre completo *</label>
                   <input
@@ -548,8 +643,8 @@ export default function AdminProfesoresPage() {
                   <p className="text-[11px] text-slate-400 mt-1">Opcional. Descripción breve del área o función.</p>
                 </div>
               </div>
-              {newError && <p className="text-xs text-red-600 mt-2">{newError}</p>}
-              <div className="flex justify-end gap-2 mt-5">
+              {newError && <p className="text-xs text-red-600 px-6 pb-2">{newError}</p>}
+              <div className="px-6 py-4 border-t flex gap-3 justify-end" style={{ borderColor: 'rgba(0,0,0,0.04)', background: 'rgba(0,0,0,0.01)' }}>
                 <button onClick={() => setShowNew(false)} className="btn-secondary" disabled={saving}>Cancelar</button>
                 <button onClick={handleCreate} className="btn-primary text-sm" disabled={saving}>
                   {saving ? "Creando..." : "Crear profesor"}
@@ -561,15 +656,17 @@ export default function AdminProfesoresPage() {
 
         {/* CSV Bulk Upload Modal */}
         {showBulk && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-            <div className="bg-white rounded-xl shadow-lg w-full max-w-2xl mx-4 p-6 max-h-[80vh] flex flex-col">
-              <h2 className="text-base font-bold text-slate-900 mb-1">Carga masiva de profesores</h2>
-              <p className="text-sm text-slate-500 mb-4">
-                {csvPreview.length} profesor{csvPreview.length !== 1 ? "es" : ""} encontrado{csvPreview.length !== 1 ? "s" : ""} en el archivo
-              </p>
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+            <div className="glass rounded-2xl shadow-2xl w-full max-w-2xl mx-4 overflow-hidden !bg-white/95 max-h-[80vh] flex flex-col">
+              <div className="px-6 py-4 border-b" style={{ borderColor: 'rgba(29,78,158,0.1)', background: 'rgba(29,78,158,0.03)' }}>
+                <h2 className="text-base font-bold text-slate-900">Carga masiva de profesores</h2>
+                <p className="text-sm text-slate-500">
+                  {csvPreview.length} profesor{csvPreview.length !== 1 ? "es" : ""} encontrado{csvPreview.length !== 1 ? "s" : ""} en el archivo
+                </p>
+              </div>
 
               {/* Preview table */}
-              <div className="overflow-auto flex-1 border border-slate-200 rounded-lg mb-4">
+              <div className="overflow-auto flex-1 border-b" style={{ borderColor: 'rgba(0,0,0,0.04)' }}>
                 <table className="w-full text-sm">
                   <thead className="bg-slate-50 sticky top-0">
                     <tr>
@@ -616,7 +713,7 @@ export default function AdminProfesoresPage() {
 
               {/* Summary after upload */}
               {bulkResults && (
-                <div className="mb-4 flex gap-3 text-sm">
+                <div className="px-6 py-3 flex gap-3 text-sm">
                   <span className="text-green-700 font-medium">
                     {bulkResults.filter((r) => r.ok).length} creados
                   </span>
@@ -628,7 +725,7 @@ export default function AdminProfesoresPage() {
                 </div>
               )}
 
-              <div className="flex justify-end gap-2">
+              <div className="px-6 py-4 flex justify-end gap-2" style={{ background: 'rgba(0,0,0,0.01)' }}>
                 <button
                   onClick={() => {
                     setShowBulk(false);
@@ -657,10 +754,17 @@ export default function AdminProfesoresPage() {
 
         {/* Edit teacher modal */}
         {editTeacher && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-            <div className="bg-white rounded-xl shadow-lg w-full max-w-md mx-4 p-6">
-              <h2 className="text-base font-bold text-slate-900 mb-4">Editar profesor</h2>
-              <div className="space-y-3">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+            <div className="glass rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden !bg-white/95">
+              <div className="px-6 py-4 border-b" style={{ borderColor: 'rgba(29,78,158,0.1)', background: 'rgba(29,78,158,0.03)' }}>
+                <div className="flex items-center gap-3">
+                  <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${getAvatarColor(editTeacher.full_name)} flex items-center justify-center`}>
+                    <span className="text-white font-bold text-sm">{getInitials(editTeacher.full_name)}</span>
+                  </div>
+                  <h2 className="text-base font-bold text-slate-900">Editar profesor</h2>
+                </div>
+              </div>
+              <div className="px-6 py-5 space-y-3">
                 <div>
                   <label className="text-xs font-medium text-slate-700 mb-1 block">Nombre completo *</label>
                   <input
@@ -716,8 +820,8 @@ export default function AdminProfesoresPage() {
                   <p className="text-[11px] text-slate-400 mt-1">Mínimo 6 caracteres. Solo se actualiza si escribes una nueva.</p>
                 </div>
               </div>
-              {editError && <p className="text-xs text-red-600 mt-2">{editError}</p>}
-              <div className="flex justify-end gap-2 mt-5">
+              {editError && <p className="text-xs text-red-600 px-6 pb-2">{editError}</p>}
+              <div className="px-6 py-4 border-t flex gap-3 justify-end" style={{ borderColor: 'rgba(0,0,0,0.04)', background: 'rgba(0,0,0,0.01)' }}>
                 <button onClick={() => setEditTeacher(null)} className="btn-secondary" disabled={editSaving}>Cancelar</button>
                 <button onClick={handleEditSave} className="btn-primary text-sm" disabled={editSaving}>
                   {editSaving ? "Guardando..." : "Guardar cambios"}
@@ -729,11 +833,20 @@ export default function AdminProfesoresPage() {
 
         {/* Assignment modal */}
         {assignTeacher && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-            <div className="bg-white rounded-xl shadow-lg w-full max-w-md mx-4 p-6">
-              <h2 className="text-base font-bold text-slate-900 mb-1">Asignar materia</h2>
-              <p className="text-sm text-slate-500 mb-4">{assignTeacher.full_name}</p>
-              <div className="space-y-3">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+            <div className="glass rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden !bg-white/95">
+              <div className="px-6 py-4 border-b" style={{ borderColor: 'rgba(29,78,158,0.1)', background: 'rgba(29,78,158,0.03)' }}>
+                <div className="flex items-center gap-3">
+                  <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${getAvatarColor(assignTeacher.full_name)} flex items-center justify-center`}>
+                    <span className="text-white font-bold text-sm">{getInitials(assignTeacher.full_name)}</span>
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">Asignar materias</h2>
+                    <p className="text-sm text-slate-500">{assignTeacher.full_name}</p>
+                  </div>
+                </div>
+              </div>
+              <div className="px-6 py-5 space-y-3">
                 <div>
                   <label className="text-xs font-medium text-slate-700 mb-1 block">Grupo</label>
                   <select
@@ -754,9 +867,9 @@ export default function AdminProfesoresPage() {
                   {!assignGroup ? (
                     <p className="text-xs text-slate-400 py-2">Selecciona un grupo primero</p>
                   ) : (
-                    <div className="max-h-48 overflow-y-auto border border-slate-200 rounded-lg p-2 space-y-1">
+                    <div className="max-h-48 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-1">
                       {filteredSubjects.length > 1 && (
-                        <label className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-slate-50 cursor-pointer border-b border-slate-100 mb-1 pb-2">
+                        <label className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer border-b border-slate-100 mb-1 pb-2">
                           <input
                             type="checkbox"
                             className="rounded border-slate-300 text-primary-600 focus:ring-primary-500"
@@ -778,7 +891,7 @@ export default function AdminProfesoresPage() {
                           (a) => a.teacher_id === assignTeacher!.id && a.group_id === assignGroup && a.subject_id === s.id
                         );
                         return (
-                          <label key={s.id} className={`flex items-center gap-2 px-2 py-1.5 rounded cursor-pointer ${alreadyAssigned ? "opacity-40" : "hover:bg-slate-50"}`}>
+                          <label key={s.id} className={`flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer ${alreadyAssigned ? "opacity-40" : "hover:bg-slate-50"}`}>
                             <input
                               type="checkbox"
                               className="rounded border-slate-300 text-primary-600 focus:ring-primary-500"
@@ -802,7 +915,7 @@ export default function AdminProfesoresPage() {
                   )}
                 </div>
               </div>
-              <div className="flex justify-end gap-2 mt-5">
+              <div className="px-6 py-4 border-t flex gap-3 justify-end" style={{ borderColor: 'rgba(0,0,0,0.04)', background: 'rgba(0,0,0,0.01)' }}>
                 <button onClick={() => setAssignTeacher(null)} className="btn-secondary">Cerrar</button>
                 <button
                   onClick={handleAddAssignment}
@@ -818,20 +931,33 @@ export default function AdminProfesoresPage() {
 
         {/* Delete confirmation */}
         {deleteTeacher && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-            <div className="bg-white rounded-xl shadow-lg w-full max-w-sm mx-4 p-6">
-              <h2 className="text-base font-bold text-slate-900 mb-2">Eliminar profesor?</h2>
-              <p className="text-sm text-slate-600 mb-1">{deleteTeacher.full_name}</p>
-              <p className="text-xs text-slate-500 mb-5">
-                Se eliminara su cuenta, perfil y todas sus asignaciones.
-              </p>
-              <div className="flex justify-end gap-2">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+            <div className="glass rounded-2xl shadow-2xl w-full max-w-sm mx-4 overflow-hidden !bg-white/95">
+              <div className="px-6 py-4 border-b" style={{ borderColor: 'rgba(239,68,68,0.1)', background: 'rgba(239,68,68,0.03)' }}>
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-red-100/80 flex items-center justify-center">
+                    <svg className="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.072 16.5c-.77.833.192 2.5 1.732 2.5z" />
+                    </svg>
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">Eliminar profesor</h2>
+                    <p className="text-sm text-slate-500">{deleteTeacher.full_name}</p>
+                  </div>
+                </div>
+              </div>
+              <div className="px-6 py-4">
+                <p className="text-sm text-slate-600">
+                  Se eliminará su cuenta, perfil y todas sus asignaciones. Esta acción no se puede deshacer.
+                </p>
+              </div>
+              <div className="px-6 py-4 border-t flex gap-3 justify-end" style={{ borderColor: 'rgba(0,0,0,0.04)', background: 'rgba(0,0,0,0.01)' }}>
                 <button onClick={() => setDeleteTeacher(null)} className="btn-secondary">Cancelar</button>
                 <button
                   onClick={handleDelete}
-                  className="bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-700 transition-colors"
+                  className="bg-red-600 text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-red-700 transition-colors shadow-sm"
                 >
-                  Si, eliminar
+                  Sí, eliminar
                 </button>
               </div>
             </div>

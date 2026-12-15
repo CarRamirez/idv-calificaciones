@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getEffectiveProfile } from "@/lib/impersonation";
 import { sendHomeworkEmail } from "@/lib/email";
+
+const TAREAS_ROLES = ["superadmin", "admin", "direccion", "secretaria"];
 
 async function verifyAdmin() {
   const supabase = createServerSupabaseClient();
@@ -13,15 +16,33 @@ async function verifyAdmin() {
     .eq("id", user.id)
     .single();
   if (!profile) return null;
-  if (["superadmin", "admin"].includes(profile.role)) return profile;
-  // Check custom role permissions
-  const admin = createAdminClient();
-  const { data: roleData } = await admin
-    .from("roles")
-    .select("permissions")
-    .eq("name", profile.role)
+
+  // Use effective profile (supports impersonation)
+  const { effectiveProfile } = await getEffectiveProfile(user.id, profile);
+  if (TAREAS_ROLES.includes(effectiveProfile.role)) {
+    return { ...profile, role: effectiveProfile.role, full_name: effectiveProfile.full_name };
+  }
+
+  // Check configurable permissions for other roles (e.g. profesor with tareas enabled)
+  const adminDb = createAdminClient();
+  const { data: permOverride } = await adminDb
+    .from("permisos_rol")
+    .select("habilitado")
+    .eq("rol", effectiveProfile.role)
+    .eq("modulo", "tareas")
     .single();
-  if (roleData?.permissions?.includes("tareas")) return profile;
+
+  if (permOverride) {
+    // Explicit override exists
+    if (permOverride.habilitado) return { ...profile, role: effectiveProfile.role, full_name: effectiveProfile.full_name };
+  } else {
+    // No override — check default: tareas defaults include profesor
+    const DEFAULT_TAREAS_ROLES = ["admin", "direccion", "profesor", "secretaria"];
+    if (DEFAULT_TAREAS_ROLES.includes(effectiveProfile.role)) {
+      return { ...profile, role: effectiveProfile.role, full_name: effectiveProfile.full_name };
+    }
+  }
+
   return null;
 }
 
