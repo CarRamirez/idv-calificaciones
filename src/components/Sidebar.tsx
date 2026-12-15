@@ -29,6 +29,10 @@ import {
   Link2,
   Send,
   KeyRound,
+  Fingerprint,
+  ScanLine,
+  FileBarChart,
+  RefreshCw,
   type LucideIcon,
 } from "lucide-react";
 import { SECCIONES } from "@/lib/roles";
@@ -55,6 +59,10 @@ const ICON_MAP: Record<string, LucideIcon> = {
   sesiones: Clock,
   auditoria: ClipboardList,
   permisos: ShieldCheck,
+  checador_empleados: Fingerprint,
+  checador_registros: ScanLine,
+  checador_reportes: FileBarChart,
+  checador_sync: RefreshCw,
 };
 
 type Props = {

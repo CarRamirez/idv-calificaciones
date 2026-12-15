@@ -77,6 +77,15 @@ export const SECCIONES: Seccion[] = [
     ],
   },
   {
+    titulo: "Checador",
+    rutas: [
+      { id: "checador_empleados",  href: "/checador",              label: "Empleados",        desc: "Gestión de empleados del checador",   roles: ["admin", "direccion"] },
+      { id: "checador_registros",  href: "/checador/registros",    label: "Registros",        desc: "Registros de asistencia",             roles: ["admin", "direccion"] },
+      { id: "checador_reportes",   href: "/checador/reportes",     label: "Reportes",         desc: "Reportes de asistencia",              roles: ["admin", "direccion"] },
+      { id: "checador_sync",       href: "/checador/sincronizar",  label: "Sincronización",   desc: "Sincronización con dispositivo",      roles: ["admin"] },
+    ],
+  },
+  {
     titulo: "Administración",
     rutas: [
       { id: "ciclo",         href: "/admin/ciclo",           label: "Ciclo Escolar",       desc: "Gestión del ciclo escolar",      roles: ["admin"] },
