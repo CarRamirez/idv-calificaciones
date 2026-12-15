@@ -176,6 +176,17 @@ export default function CapturaPage({ params }: Props) {
           if (activePeriod) {
             setActivePeriodInfo({ name: activePeriod.name, open_date: activePeriod.open_date, close_date: activePeriod.close_date });
           }
+          // Default to the trimester containing the most recent open period
+          const openNums = periodsData.periods
+            .filter((p: any) => p.effectively_open)
+            .map((p: any) => p.period_number as number);
+          if (openNums.length > 0) {
+            const maxOpen = Math.max(...openNums);
+            const targetTrim = TRIMESTERS.find(t => t.periods.some(p => p.id === maxOpen));
+            if (targetTrim) {
+              setActiveTab(targetTrim.id);
+            }
+          }
         }
       } catch {
         setOpenPeriods(new Set(ALL_PERIOD_IDS));

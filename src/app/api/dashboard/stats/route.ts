@@ -46,7 +46,7 @@ export async function GET() {
   // ── Get active period ──
   const { data: periods } = await supabase
     .from("evaluation_periods")
-    .select("period_number, name, is_open, open_date, close_date, school_years!inner(is_current)")
+    .select("id, period_number, name, is_open, open_date, close_date, school_years!inner(is_current)")
     .eq("school_years.is_current", true)
     .order("period_number");
 
