@@ -74,10 +74,12 @@ async function generateExcel(records: any[], desde: string | null, hasta: string
   rangeCell.font = { size: 11, italic: true };
   rangeCell.alignment = { horizontal: "center" };
 
+  // Empty row
+  ws.addRow([]);
+
   // Headers
   const headers = ["Fecha", "Hora", "Empleado", "No. Empleado", "Departamento", "Tipo", "Método"];
   const headerRow = ws.addRow(headers);
-  headerRow.number = 4;
   headerRow.eachCell((cell) => {
     cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
     cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF4338CA" } };

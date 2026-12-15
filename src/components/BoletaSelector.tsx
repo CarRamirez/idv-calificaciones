@@ -4,7 +4,6 @@ import { formatStudentName } from "@/lib/format-name";
 import { useState, useEffect, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import BoletaView from "./BoletaView";
 
 type Group = { id: string; grade: number; letter: string };
@@ -31,7 +30,6 @@ const GRADO_COLOR: Record<number, { texto: string; fondo: string; borde: string;
 
 export default function BoletaSelector({ groups }: { groups: Group[] }) {
   const supabase = createClient();
-  const router = useRouter();
   const [grado, setGrado] = useState<number>(0);
   const [grupo, setGrupo] = useState<string | null>(null);
   const [students, setStudents] = useState<Student[]>([]);
