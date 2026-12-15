@@ -4,6 +4,7 @@ import { formatStudentName } from "@/lib/format-name";
 import { useState, useEffect, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import BoletaView from "./BoletaView";
 
 type Group = { id: string; grade: number; letter: string };
@@ -30,6 +31,7 @@ const GRADO_COLOR: Record<number, { texto: string; fondo: string; borde: string;
 
 export default function BoletaSelector({ groups }: { groups: Group[] }) {
   const supabase = createClient();
+  const router = useRouter();
   const [grado, setGrado] = useState<number>(0);
   const [grupo, setGrupo] = useState<string | null>(null);
   const [students, setStudents] = useState<Student[]>([]);
@@ -108,7 +110,22 @@ export default function BoletaSelector({ groups }: { groups: Group[] }) {
             const c = GRADO_COLOR[g.grade];
             const activo = g.id === grupo;
             return (
-              <button key={g.id} onClick={() => { setGrado(g.grade); setGrupo(g.id); }}
+              <button key={g.id} onClick={async () => {
+                setGrado(g.grade);
+                setGrupo(g.id);
+                // Navigate to first student boleta
+                const { data: firstStudent } = await supabase
+                  .from("students")
+                  .select("id")
+                  .eq("group_id", g.id)
+                  .eq("status", "activo")
+                  .order("full_name")
+                  .limit(1)
+                  .single();
+                if (firstStudent) {
+                  router.push("/boleta/" + firstStudent.id);
+                }
+              }}
                 className={`inline-flex min-w-[3.25rem] items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-sm font-bold tabular-nums transition ${activo
                   ? `${c.barra} text-white shadow-sm`
                   : `${c.fondo} ${c.texto} hover:brightness-95`}`}>

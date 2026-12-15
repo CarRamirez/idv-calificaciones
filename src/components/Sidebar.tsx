@@ -28,6 +28,7 @@ import {
   Award,
   Link2,
   Send,
+  KeyRound,
   type LucideIcon,
 } from "lucide-react";
 import { SECCIONES } from "@/lib/roles";
@@ -211,6 +212,16 @@ export default function Sidebar({ userRole, permissions, colapsado, drawer = fal
 
       {/* Pie */}
       <div className="shrink-0 space-y-1 border-t border-white/10 p-2.5">
+        <Link
+          href="/licencia"
+          onClick={onCerrar}
+          className={`flex min-h-[36px] items-center gap-2.5 rounded-lg px-3 text-[13px] text-slate-400 hover:bg-white/[0.08] hover:text-white transition ${
+            drawer ? "" : colapsado ? "justify-center" : "justify-center lg:justify-start"
+          }`}
+        >
+          <KeyRound size={16} className="shrink-0" />
+          <span className={`truncate ${etiqueta}`}>Licencia</span>
+        </Link>
         <p className={`px-3 pb-1 text-[11px] text-slate-400 ${soloExpandido}`}>
           Ciclo escolar 2026–2027
         </p>

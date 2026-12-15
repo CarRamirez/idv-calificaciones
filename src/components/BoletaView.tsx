@@ -2,7 +2,8 @@
 
 import { formatStudentName } from "@/lib/format-name";
 import { ESCUELA } from "@/lib/escuela";
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
+import Link from "next/link";
 
 type Subject = {
   id: string;
@@ -55,6 +56,7 @@ function Valor({ v, decimal }: { v: number | null; decimal?: boolean }) {
 
 export default function BoletaView({ student, group, subjects, gradeMap }: Props) {
   const printRef = useRef<HTMLDivElement>(null);
+  const [showPrintWarning, setShowPrintWarning] = useState(false);
 
   const curricular = subjects.filter((s) => s.counts_for_avg);
   const noCurricular = subjects.filter((s) => !s.counts_for_avg);
@@ -115,7 +117,42 @@ export default function BoletaView({ student, group, subjects, gradeMap }: Props
 
   const generalAvg = getGeneralAvg();
 
+  // Detectar periodos con actividad (al menos 1 calificación en alguna materia)
+  const activePeriods = new Set<number>();
+  subjects.forEach((s) => {
+    const sg = gradeMap[s.id] || {};
+    Object.keys(sg).forEach((p) => {
+      if (sg[Number(p)]?.score !== null && sg[Number(p)]?.score !== undefined) {
+        activePeriods.add(Number(p));
+      }
+    });
+  });
+
+  // Materias curriculares con calificaciones faltantes en periodos activos
+  const missingGrades: { subjectName: string; periods: number[] }[] = [];
+  curricular.forEach((s) => {
+    const sg = gradeMap[s.id] || {};
+    const missing: number[] = [];
+    activePeriods.forEach((p) => {
+      if (!sg[p] || sg[p].score === null || sg[p].score === undefined) {
+        missing.push(p);
+      }
+    });
+    if (missing.length > 0) {
+      missingGrades.push({ subjectName: s.name, periods: missing.sort((a, b) => a - b) });
+    }
+  });
+
   function handlePrint() {
+    if (missingGrades.length > 0) {
+      setShowPrintWarning(true);
+    } else {
+      window.print();
+    }
+  }
+
+  function confirmPrint() {
+    setShowPrintWarning(false);
     window.print();
   }
 
@@ -209,6 +246,62 @@ export default function BoletaView({ student, group, subjects, gradeMap }: Props
           Imprimir / PDF
         </button>
       </div>
+
+      {/* Modal de advertencia */}
+      {showPrintWarning && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm print:hidden">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl p-6 max-w-md w-full mx-4 max-h-[80vh] overflow-y-auto">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-12 h-12 rounded-full bg-amber-100 dark:bg-amber-500/20 flex items-center justify-center shrink-0">
+                <svg className="w-6 h-6 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" />
+                </svg>
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">Calificaciones incompletas</h3>
+                <p className="text-sm text-slate-500">
+                  Faltan calificaciones en {missingGrades.length} materia{missingGrades.length > 1 ? "s" : ""}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2 mb-5">
+              {missingGrades.map((m) => (
+                <div key={m.subjectName} className="flex items-start gap-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 px-3 py-2.5">
+                  <span className="text-amber-500 mt-0.5 shrink-0">⚠</span>
+                  <div className="min-w-0">
+                    <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{m.subjectName}</span>
+                    <span className="text-xs text-slate-500 ml-1.5">
+                      ({m.periods.map((p) => PERIOD_NAMES[p] || `P${p}`).join(", ")})
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowPrintWarning(false)}
+                className="flex-1 px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-xl transition-colors"
+              >
+                Cancelar
+              </button>
+              <Link
+                href="/captura"
+                className="flex-1 px-4 py-2.5 text-sm font-medium text-center text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-xl transition-colors"
+              >
+                Ir a Captura
+              </Link>
+              <button
+                onClick={confirmPrint}
+                className="flex-1 px-4 py-2.5 text-sm font-medium text-white bg-amber-500 hover:bg-amber-600 rounded-xl transition-colors"
+              >
+                Imprimir así
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Contenido imprimible — 2 copias en impresión */}
       <div ref={printRef} className="print:block">

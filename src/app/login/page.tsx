@@ -158,6 +158,14 @@ export default function LoginPage() {
               ¿Olvidaste tu contraseña?
             </button>
             <p className="mt-2 text-center text-xs muted">Camino, Verdad, Vida</p>
+            <div className="mt-8 pt-4 border-t border-slate-100 dark:border-slate-800 text-center">
+              <p className="text-[10px] text-slate-400 leading-relaxed">
+                Sistema desarrollado por
+              </p>
+              <p className="text-[11px] font-semibold text-slate-500 mt-0.5">
+                © {new Date().getFullYear()} RCom — I.S.C. Roberto Carlos Ramírez Sánchez
+              </p>
+            </div>
           </div>
         </div>
       </section>

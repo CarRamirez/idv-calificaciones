@@ -70,19 +70,9 @@ export default async function PerfilPage({ params }: { params: { id: string } })
   // Admin can impersonate other users (not themselves)
   const isOwnProfile = user.id === params.id;
   let canImpersonate = false;
-  if (user.id !== params.id) {
-    if (["superadmin", "admin"].includes(myProfile.role)) {
-      canImpersonate = true;
-    } else {
-      // Check if user has suplantacion permission via overrides
-      const { data: suplOverride } = await admin
-        .from("permisos_rol")
-        .select("habilitado")
-        .eq("rol", myProfile.role)
-        .eq("modulo", "suplantacion")
-        .single();
-      canImpersonate = suplOverride?.habilitado === true;
-    }
+  // Solo superadmin puede suplantar
+  if (user.id !== params.id && myProfile.role === "superadmin") {
+    canImpersonate = true;
   }
 
   // Fetch teacher assignments
