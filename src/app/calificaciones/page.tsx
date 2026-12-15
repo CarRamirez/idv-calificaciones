@@ -18,7 +18,7 @@ export default async function CalificacionesPage() {
   if (!profile) redirect("/login");
 
   const { effectiveProfile } = await getEffectiveProfile(user.id, profile);
-  const ADMIN_ROLES = ["superadmin", "admin"];
+  const ADMIN_ROLES = ["superadmin", "admin", "direccion", "secretaria"];
   if (!ADMIN_ROLES.includes(effectiveProfile.role) && effectiveProfile.role !== "profesor" && effectiveProfile.role !== "visor") {
     redirect("/dashboard");
   }

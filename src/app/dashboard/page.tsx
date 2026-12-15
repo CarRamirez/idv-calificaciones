@@ -125,11 +125,11 @@ export default async function DashboardPage() {
   // ──── Determine dashboard view based on permissions ────
   let dashboardView: "profesor" | "admin" | "none" = "none";
 
-  if (["superadmin", "admin"].includes(effectiveProfile.role)) {
+  if (["superadmin", "admin", "direccion", "secretaria"].includes(effectiveProfile.role)) {
     dashboardView = "admin";
   } else if (effectiveProfile.role === "profesor") {
     dashboardView = "profesor";
-  } else if (effectiveProfile.role === "profesor") {
+  } else if (effectiveProfile.role === "visor") {
     dashboardView = "admin"; // viewers see the admin/overview dashboard
   } else {
     // Custom role — fetch permissions from roles table (use admin client to bypass RLS)
