@@ -3,7 +3,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchAllGrades } from "@/lib/fetch-all-grades";
 
-const ADMIN_ROLES = ["superadmin", "admin"];
+const ADMIN_ROLES = ["superadmin", "admin", "direccion", "secretaria"];
 
 export async function GET() {
   try {

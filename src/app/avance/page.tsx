@@ -54,7 +54,7 @@ export default async function AvancePage({
   const { effectiveProfile } = await getEffectiveProfile(user.id, profile);
   if (
     effectiveProfile.role === "profesor" ||
-    effectiveProfile.role === "profesor"
+    effectiveProfile.role === "visor"
   )
     redirect("/dashboard");
 
@@ -197,17 +197,25 @@ export default async function AvancePage({
     studentsByGroup[s.group_id].push(s.id);
   });
 
-  // Grades for the chosen period
-  const { data: gradesData } = await admin
-    .from("grades")
-    .select("student_id, subject_id")
-    .eq("period", elegido.period_number)
-    .not("score", "is", null);
-
+  // Grades for the chosen period (paginated — Supabase caps at 1000 rows)
   const capturedSet = new Set<string>();
-  (gradesData || []).forEach((g: any) => {
-    capturedSet.add(`${g.student_id}:${g.subject_id}`);
-  });
+  {
+    const pageSize = 1000;
+    let from = 0;
+    while (true) {
+      const { data, error } = await admin
+        .from("grades")
+        .select("student_id, subject_id")
+        .eq("period", elegido.period_number)
+        .not("score", "is", null)
+        .order("student_id")
+        .range(from, from + pageSize - 1);
+      if (error || !data || data.length === 0) break;
+      data.forEach((g: any) => capturedSet.add(`${g.student_id}:${g.subject_id}`));
+      if (data.length < pageSize) break;
+      from += pageSize;
+    }
+  }
 
   /* ── Build teacher progress ── */
   const teacherMap: Record<string, TeacherRow> = {};
