@@ -11,7 +11,7 @@ export default async function ReportesPage() {
   const { data: profile } = await supabase.from("profiles").select("full_name, role").eq("id", user.id).single();
   if (!profile) redirect("/login");
   const { effectiveProfile } = await getEffectiveProfile(user.id, profile);
-  if (!["superadmin", "admin", "direccion"].includes(effectiveProfile.role)) redirect("/dashboard");
+  if (!["superadmin", "admin", "direccion", "secretaria"].includes(effectiveProfile.role)) redirect("/dashboard");
 
   return (
     <Navbar userName={effectiveProfile.full_name} userRole={effectiveProfile.role}>
