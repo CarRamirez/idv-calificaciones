@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getEffectiveProfile } from "@/lib/impersonation";
 
-const ADMIN_ROLES = ["superadmin", "admin", "direccion"];
+const ADMIN_ROLES = ["superadmin", "admin", "direccion", "secretaria"];
 
 export async function GET() {
   const supabase = createServerSupabaseClient();

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getEffectiveProfile } from "@/lib/impersonation";
 
-const ADMIN_ROLES = ["superadmin", "admin", "direccion"];
+const ADMIN_ROLES = ["superadmin", "admin", "direccion", "secretaria"];
 
 export async function GET(req: NextRequest) {
   const supabase = createServerSupabaseClient();
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
   let query = supabase
     .from("checador_registros")
     .select("*, checador_empleados(full_name, numero_empleado, checador_departamentos(nombre))", { count: "exact" })
-    .order("hora", { ascending: false })
+    .order("fecha", { ascending: false }).order("hora", { ascending: false })
     .range(page * pageSize, (page + 1) * pageSize - 1);
 
   if (fecha_inicio) query = query.gte("fecha", fecha_inicio);
