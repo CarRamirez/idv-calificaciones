@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const ADMIN_ROLES = ["superadmin", "admin"];
+const ADMIN_ROLES = ["superadmin", "admin", "direccion"];
 
 export async function POST(req: NextRequest) {
   try {

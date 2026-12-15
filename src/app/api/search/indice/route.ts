@@ -32,7 +32,7 @@ export async function GET() {
 
   const admin = createAdminClient();
 
-  const isAdmin = ["superadmin", "admin"].includes(profile.role);
+  const isAdmin = ["superadmin", "admin", "direccion"].includes(profile.role);
 
   // Fetch all data in parallel
   const [studentsRes, groupsRes, profilesRes, subjectsRes] = await Promise.all([

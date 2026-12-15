@@ -102,7 +102,7 @@ export default function CapturaPage({ params }: Props) {
 
   const isPeriodLocked = useCallback(
     (periodId: number) => {
-      if (!profile || ["superadmin", "admin"].includes(profile.role) || profile.role === "direccion") return false;
+      if (!profile || ["superadmin", "admin", "direccion", "secretaria"].includes(profile.role)) return false;
       return !openPeriods.has(periodId);
     },
     [profile, openPeriods]

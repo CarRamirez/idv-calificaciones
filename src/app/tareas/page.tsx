@@ -58,7 +58,7 @@ export default function TareasPage() {
       const effRes = await fetch("/api/auth/effective-profile");
       const effData = await effRes.json();
       const effectiveRole = effData.role || prof.role;
-      if (!["superadmin", "admin", "direccion"].includes(effectiveRole)) {
+      if (!["superadmin", "admin", "direccion", "secretaria", "profesor"].includes(effectiveRole)) {
         const res = await fetch("/api/auth/permissions");
         const { permissions } = await res.json();
         if (!permissions?.includes("tareas")) {

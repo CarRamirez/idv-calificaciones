@@ -13,7 +13,7 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-const ADMIN_ROLES = ["superadmin", "admin"];
+const ADMIN_ROLES = ["superadmin", "admin", "direccion"];
 
 function buildReminderHTML(teacherName: string, periodName: string, pendingDetails: string[]): string {
   const detailsHtml = pendingDetails

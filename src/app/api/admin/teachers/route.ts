@@ -22,7 +22,7 @@ async function verifyTeacherAdmin() {
 
   let effectiveRole = profile.role;
 
-  if (impersonateAs && impersonateAdminId === user.id && ["superadmin", "admin"].includes(profile.role)) {
+  if (impersonateAs && impersonateAdminId === user.id && ["superadmin", "admin", "direccion"].includes(profile.role)) {
     // Admin is impersonating someone — use target user's role
     const admin = createAdminClient();
     const { data: targetProfile } = await admin
@@ -35,7 +35,7 @@ async function verifyTeacherAdmin() {
     }
   }
 
-  if (["superadmin", "admin"].includes(effectiveRole)) return { role: "admin", isAdmin: true };
+  if (["superadmin", "admin"].includes(effectiveRole)) return { role: effectiveRole, isAdmin: true };
   // Builtin roles with admin_profesores permission
   if (effectiveRole === "direccion") return { role: effectiveRole, isAdmin: false };
   // Check if custom role has admin_profesores permission

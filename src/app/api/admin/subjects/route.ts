@@ -11,7 +11,7 @@ async function verifyAdmin() {
     .select("role")
     .eq("id", user.id)
     .single();
-  return ["superadmin", "admin"].includes(profile?.role ?? "");
+  return ["superadmin", "admin", "direccion"].includes(profile?.role ?? "");
 }
 
 // GET: List all subjects ordered by grade + sort_order

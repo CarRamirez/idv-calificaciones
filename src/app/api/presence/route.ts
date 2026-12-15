@@ -34,7 +34,7 @@ export async function GET() {
     .eq("id", user.id)
     .single();
 
-  const ADMIN_ROLES = ["superadmin", "admin"];
+  const ADMIN_ROLES = ["superadmin", "admin", "direccion"];
   const isAdmin = callerProfile && ADMIN_ROLES.includes(callerProfile.role);
 
   if (isAdmin) {

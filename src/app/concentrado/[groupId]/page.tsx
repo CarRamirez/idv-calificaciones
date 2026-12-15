@@ -91,11 +91,49 @@ export default async function ConcentradoPage({ params }: Props) {
     counts_for_avg: s.counts_for_avg,
   }));
 
-  const safeStudents = (students || []).map((s) => ({
+  // Fetch active cambios internos into this group
+  const { data: cambiosInternos } = await supabase
+    .from("cambios_internos")
+    .select("student_id, grupo_destino")
+    .eq("grupo_destino", params.groupId)
+    .is("fin", null);
+
+  const safeStudents: { id: string; full_name: string; list_num: number; isCambioInterno?: boolean }[] = (students || []).map((s) => ({
     id: s.id,
     full_name: s.full_name,
     list_num: s.list_num,
   }));
+
+  // Add cambio interno students from other groups
+  if (cambiosInternos && cambiosInternos.length > 0) {
+    const ciStudentIds = cambiosInternos.map((ci: any) => ci.student_id);
+    const { data: ciStudents } = await supabase
+      .from("students")
+      .select("id, full_name")
+      .in("id", ciStudentIds)
+      .eq("status", "activo");
+
+    (ciStudents || []).forEach((cs: any) => {
+      safeStudents.push({
+        id: cs.id,
+        full_name: cs.full_name,
+        list_num: 999,
+        isCambioInterno: true,
+      });
+    });
+
+    // Also fetch their grades
+    const ciGrades = ciStudentIds.length > 0
+      ? await fetchAllGrades(supabase, ciStudentIds, {
+          columns: "student_id, subject_id, period, score, absences",
+        })
+      : [];
+    ciGrades.forEach((g) => {
+      if (!gradeMap[g.student_id]) gradeMap[g.student_id] = {};
+      if (!gradeMap[g.student_id][g.subject_id]) gradeMap[g.student_id][g.subject_id] = {};
+      gradeMap[g.student_id][g.subject_id][g.period] = { score: g.score, absences: g.absences };
+    });
+  }
 
   return (
       <Navbar userName={effectiveProfile.full_name} userRole={effectiveProfile.role}>

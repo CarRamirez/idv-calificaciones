@@ -22,7 +22,7 @@ const TRIMESTERS = [
 ];
 
 type Subject = { id: string; name: string; short_name: string; counts_for_avg: boolean };
-type Student = { id: string; full_name: string; list_num: number };
+type Student = { id: string; full_name: string; list_num: number; isCambioInterno?: boolean };
 type GradeEntry = { score: number | null; absences: number };
 type GradeMap = Record<string, Record<string, Record<number, GradeEntry>>>;
 
@@ -230,9 +230,9 @@ export default function ConcentradoTable({ subjects, students, gradeMap, groupNa
               {students.map((student) => {
                 const genAvg = getGeneralAvg(student.id);
                 return (
-                  <tr key={student.id}>
-                    <td className="text-center text-slate-500 tabular-nums text-xs">{student.list_num}</td>
-                    <td className="text-xs font-medium text-slate-900 student-name">{formatStudentName(student.full_name)}</td>
+                  <tr key={student.isCambioInterno ? student.id + "-ci" : student.id} className={student.isCambioInterno ? "bg-amber-50/50" : ""}>
+                    <td className="text-center text-slate-500 tabular-nums text-xs">{student.isCambioInterno ? "CI" : student.list_num}</td>
+                    <td className="text-xs font-medium text-slate-900 student-name">{formatStudentName(student.full_name)}{student.isCambioInterno && <span className="ml-1 text-[10px] text-amber-600 font-semibold">(CI)</span>}</td>
                     {subjects.map((s) => {
                       const curricular = getSubjectCurricular(student.id, s.id);
                       return (
@@ -310,9 +310,9 @@ export default function ConcentradoTable({ subjects, students, gradeMap, groupNa
               {students.map((student) => {
                 const trimGenAvg = getTrimGeneralAvg(student.id, activeTrimester);
                 return (
-                  <tr key={student.id}>
-                    <td className="text-center text-slate-500 tabular-nums text-xs">{student.list_num}</td>
-                    <td className="text-xs font-medium text-slate-900 student-name">{formatStudentName(student.full_name)}</td>
+                  <tr key={student.isCambioInterno ? student.id + "-ci" : student.id} className={student.isCambioInterno ? "bg-amber-50/50" : ""}>
+                    <td className="text-center text-slate-500 tabular-nums text-xs">{student.isCambioInterno ? "CI" : student.list_num}</td>
+                    <td className="text-xs font-medium text-slate-900 student-name">{formatStudentName(student.full_name)}{student.isCambioInterno && <span className="ml-1 text-[10px] text-amber-600 font-semibold">(CI)</span>}</td>
                     {subjects.map((s) => {
                       const trimAvg = getTrimesterAvg(student.id, s.id, activeTrimester);
                       return (

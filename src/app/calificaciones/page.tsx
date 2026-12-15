@@ -103,7 +103,7 @@ export default async function CalificacionesPage() {
         </svg>
       ),
       color: "rose",
-      roles: ["admin"],
+      roles: ["admin", "direccion", "profesor", "secretaria"],
     },
   ];
 

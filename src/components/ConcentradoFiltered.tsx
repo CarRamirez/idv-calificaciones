@@ -8,7 +8,7 @@ import autoTable from "jspdf-autotable";
 /* ── Types ── */
 type Group = { id: string; grade: number; letter: string };
 type Subject = { id: string; name: string; short_name: string; counts_for_avg: boolean; sort_order: number; grade: number };
-type Student = { id: string; full_name: string; list_num: number; group_id: string };
+type Student = { id: string; full_name: string; list_num: number; group_id: string; isCambioInterno?: boolean; grupoOrigen?: string };
 type GradeEntry = { score: number | null; absences: number; comment?: string };
 type GradeMap = Record<string, Record<string, Record<number, GradeEntry>>>;
 
@@ -77,6 +77,12 @@ export default function ConcentradoFiltered({ groups, allSubjects, allStudents, 
     [selectedGroupId, allStudents]
   );
 
+  // For averages/totals, exclude cambio interno students (they only count in their origin group)
+  const studentsForCalc = useMemo(
+    () => studentsForGroup.filter((s) => !s.isCambioInterno),
+    [studentsForGroup]
+  );
+
   const displaySubjects = selectedSubjectId === "all"
     ? subjectsForGroup
     : subjectsForGroup.filter((s) => s.id === selectedSubjectId);
@@ -113,7 +119,7 @@ export default function ConcentradoFiltered({ groups, allSubjects, allStudents, 
 
   // Compute penalty totals for a subject across all students in the group
   function penaltyTotal(subjectId: string, period: number): number {
-    return studentsForGroup.reduce((sum, st) => {
+    return studentsForCalc.reduce((sum, st) => {
       const s = getScore(st.id, subjectId, period);
       return sum + (s ?? 0);
     }, 0);
@@ -167,7 +173,7 @@ export default function ConcentradoFiltered({ groups, allSubjects, allStudents, 
     if (filterMode === "month") {
       head = [["N°", "Alumno", ...displaySubjects.flatMap(s => [s.short_name, "IA"])]];
       body = studentsForGroup.map((st, idx) => {
-        const row: (string | number)[] = [st.list_num, formatStudentName(st.full_name)];
+        const row: (string | number)[] = [st.isCambioInterno ? "CI" : st.list_num, formatStudentName(st.full_name) + (st.isCambioInterno ? " (CI)" : "")];
         displaySubjects.forEach(s => {
           const score = getScore(st.id, s.id, selectedPeriod);
           const abs = gradeMap[st.id]?.[s.id]?.[selectedPeriod]?.absences ?? 0;
@@ -191,7 +197,7 @@ export default function ConcentradoFiltered({ groups, allSubjects, allStudents, 
       head = [subHead];
 
       body = studentsForGroup.map((st, idx) => {
-        const row: (string | number)[] = [st.list_num, formatStudentName(st.full_name)];
+        const row: (string | number)[] = [st.isCambioInterno ? "CI" : st.list_num, formatStudentName(st.full_name) + (st.isCambioInterno ? " (CI)" : "")];
         displaySubjects.forEach(s => {
           activeTrimester.periods.forEach(p => {
             const score = getScore(st.id, s.id, p);
@@ -221,7 +227,7 @@ export default function ConcentradoFiltered({ groups, allSubjects, allStudents, 
       // General
       head = [["N°", "Alumno", ...displaySubjects.flatMap(s => [s.short_name, "IA"]), "Prom. Gral."]];
       body = studentsForGroup.map((st, idx) => {
-        const row: (string | number)[] = [st.list_num, formatStudentName(st.full_name)];
+        const row: (string | number)[] = [st.isCambioInterno ? "CI" : st.list_num, formatStudentName(st.full_name) + (st.isCambioInterno ? " (CI)" : "")];
         displaySubjects.forEach(s => {
           const final = getSubjectFinal(st.id, s.id);
           const totalAbs = [1,2,3,4,5,6,7,8].reduce((sum, p) => sum + (gradeMap[st.id]?.[s.id]?.[p]?.absences ?? 0), 0);
@@ -486,9 +492,9 @@ export default function ConcentradoFiltered({ groups, allSubjects, allStudents, 
                 </thead>
                 <tbody>
                   {studentsForGroup.map((student) => (
-                    <tr key={student.id}>
-                      <td className="text-center text-slate-500 tabular-nums text-xs">{student.list_num}</td>
-                      <td className="text-xs font-medium text-slate-900">{formatStudentName(student.full_name)}</td>
+                    <tr key={student.isCambioInterno ? student.id + "-ci" : student.id} className={student.isCambioInterno ? "bg-amber-50/50" : ""}>
+                      <td className="text-center text-slate-500 tabular-nums text-xs">{student.isCambioInterno ? "CI" : student.list_num}</td>
+                      <td className="text-xs font-medium text-slate-900">{formatStudentName(student.full_name)}{student.isCambioInterno && <span className="ml-1 text-[10px] text-amber-600 font-semibold">(CI)</span>}</td>
                       {displaySubjects.map((s) => {
                         const score = getScore(student.id, s.id, selectedPeriod);
                         const comment = getComment(student.id, s.id, selectedPeriod);
@@ -562,9 +568,9 @@ export default function ConcentradoFiltered({ groups, allSubjects, allStudents, 
                       .filter((a): a is number => a !== null);
                     const trimGenAvg = curAvgs.length > 0 ? curAvgs.reduce((a, b) => a + b, 0) / curAvgs.length : null;
                     return (
-                      <tr key={student.id}>
-                        <td className="text-center text-slate-500 tabular-nums text-xs">{student.list_num}</td>
-                        <td className="text-xs font-medium text-slate-900">{formatStudentName(student.full_name)}</td>
+                      <tr key={student.isCambioInterno ? student.id + "-ci" : student.id} className={student.isCambioInterno ? "bg-amber-50/50" : ""}>
+                        <td className="text-center text-slate-500 tabular-nums text-xs">{student.isCambioInterno ? "CI" : student.list_num}</td>
+                        <td className="text-xs font-medium text-slate-900">{formatStudentName(student.full_name)}{student.isCambioInterno && <span className="ml-1 text-[10px] text-amber-600 font-semibold">(CI)</span>}</td>
                         {displaySubjects.map((s) => {
                           const trimAvg = getTrimesterAvg(student.id, s.id, activeTrimester.periods);
                           return (
@@ -649,9 +655,9 @@ export default function ConcentradoFiltered({ groups, allSubjects, allStudents, 
                       .filter((a): a is number => a !== null);
                     const genAvg = curAvgs.length > 0 ? curAvgs.reduce((a, b) => a + b, 0) / curAvgs.length : null;
                     return (
-                      <tr key={student.id}>
-                        <td className="text-center text-slate-500 tabular-nums text-xs">{student.list_num}</td>
-                        <td className="text-xs font-medium text-slate-900">{formatStudentName(student.full_name)}</td>
+                      <tr key={student.isCambioInterno ? student.id + "-ci" : student.id} className={student.isCambioInterno ? "bg-amber-50/50" : ""}>
+                        <td className="text-center text-slate-500 tabular-nums text-xs">{student.isCambioInterno ? "CI" : student.list_num}</td>
+                        <td className="text-xs font-medium text-slate-900">{formatStudentName(student.full_name)}{student.isCambioInterno && <span className="ml-1 text-[10px] text-amber-600 font-semibold">(CI)</span>}</td>
                         {displaySubjects.map((s) => {
                           const final = getSubjectFinal(student.id, s.id);
                           return (

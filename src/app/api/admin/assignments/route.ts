@@ -22,7 +22,7 @@ async function verifyPermission() {
 
   let effectiveRole = profile.role;
 
-  if (impersonateAs && impersonateAdminId === user.id && ["superadmin", "admin"].includes(profile.role)) {
+  if (impersonateAs && impersonateAdminId === user.id && ["superadmin", "admin", "direccion"].includes(profile.role)) {
     const admin = createAdminClient();
     const { data: targetProfile } = await admin
       .from("profiles")
@@ -32,7 +32,7 @@ async function verifyPermission() {
     if (targetProfile) effectiveRole = targetProfile.role;
   }
 
-  const ROLES_WITH_PERM = ["superadmin", "admin"];
+  const ROLES_WITH_PERM = ["superadmin", "admin", "direccion"];
   if (ROLES_WITH_PERM.includes(effectiveRole)) return true;
 
   // Check custom role

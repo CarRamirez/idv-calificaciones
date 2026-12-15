@@ -62,9 +62,30 @@ export default async function ConcentradosPage() {
     id: s.id, name: s.name, short_name: s.short_name,
     counts_for_avg: s.counts_for_avg, sort_order: s.sort_order, grade: s.grade,
   }));
-  const safeStudents = (students || []).map((s) => ({
+  // Fetch active cambios internos to show students in both groups
+  const { data: cambiosInternos } = await supabase
+    .from("cambios_internos")
+    .select("student_id, grupo_destino")
+    .is("fin", null);
+
+  const safeStudents: { id: string; full_name: string; list_num: number; group_id: string; isCambioInterno?: boolean; grupoOrigen?: string }[] = (students || []).map((s) => ({
     id: s.id, full_name: s.full_name, list_num: s.list_num, group_id: s.group_id,
   }));
+
+  // For each active cambio interno, add a "ghost" entry in the destination group
+  (cambiosInternos || []).forEach((ci: any) => {
+    const original = (students || []).find((s) => s.id === ci.student_id);
+    if (original) {
+      safeStudents.push({
+        id: original.id,
+        full_name: original.full_name,
+        list_num: 999, // sort at the end
+        group_id: ci.grupo_destino,
+        isCambioInterno: true,
+        grupoOrigen: original.group_id,
+      });
+    }
+  });
 
   return (
       <Navbar userName={effectiveProfile.full_name} userRole={effectiveProfile.role}>

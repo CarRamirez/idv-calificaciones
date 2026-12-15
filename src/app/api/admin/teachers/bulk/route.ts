@@ -12,7 +12,7 @@ async function verifyTeacherAdmin() {
     .eq("id", user.id)
     .single();
   if (!profile) return false;
-  if (["superadmin", "admin"].includes(profile.role)) return true;
+  if (["superadmin", "admin", "direccion"].includes(profile.role)) return true;
   const { data: roleData } = await supabase
     .from("roles")
     .select("permissions")

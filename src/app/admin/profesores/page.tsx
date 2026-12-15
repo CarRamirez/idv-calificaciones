@@ -498,34 +498,28 @@ export default function AdminProfesoresPage() {
                     </div>
                   </div>
 
-                  {/* Assignments section */}
-                  <div className="px-5 pb-2" style={{ minHeight: "48px" }}>
+                  {/* Assignments section — compact inline */}
+                  <div className="px-5 pb-3" style={{ minHeight: "40px" }}>
                     {grouped.length === 0 ? (
-                      <p className="text-xs text-slate-300 italic pb-3">Sin materias asignadas</p>
+                      <p className="text-xs text-slate-300 italic">Sin materias asignadas</p>
                     ) : (
-                      <div className="space-y-2 pb-3">
+                      <div className="space-y-1">
                         {grouped.map((g) => (
-                          <div key={g.groupId}>
-                            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{g.label}</span>
-                            <div className="flex flex-wrap gap-1 mt-1">
-                              {g.subjects.map((s) => (
-                                <span
-                                  key={s.id}
-                                  className="inline-flex items-center gap-0.5 bg-primary-50/80 text-primary-700 text-[11px] px-2 py-0.5 rounded-lg font-medium"
-                                >
-                                  {s.name}
+                          <div key={g.groupId} className="flex items-baseline gap-1.5 text-[12px] leading-relaxed">
+                            <span className="font-bold text-slate-600 shrink-0">{g.label}:</span>
+                            <span className="text-slate-500">
+                              {g.subjects.map((s, i) => (
+                                <span key={s.id} className="group/subj">
+                                  <span className="group-hover/subj:text-primary-600 transition-colors">{s.name}</span>
                                   <button
                                     onClick={(e) => { e.stopPropagation(); removeAssignment(s.id); }}
-                                    className="text-primary-300 hover:text-red-500 ml-0.5 transition-colors"
+                                    className="opacity-0 group-hover/subj:opacity-100 text-red-400 hover:text-red-600 ml-0.5 transition-opacity inline"
                                     title="Quitar"
-                                  >
-                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                    </svg>
-                                  </button>
+                                  >×</button>
+                                  {i < g.subjects.length - 1 && <span className="text-slate-300 mx-0.5">·</span>}
                                 </span>
                               ))}
-                            </div>
+                            </span>
                           </div>
                         ))}
                       </div>

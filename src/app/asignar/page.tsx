@@ -22,7 +22,7 @@ export default async function AsignarPage() {
   const { effectiveProfile } = await getEffectiveProfile(user.id, profile);
 
   // Only admin/directora can assign
-  const canAssign = ["superadmin", "admin"].includes(effectiveProfile.role);
+  const canAssign = ["superadmin", "admin", "direccion"].includes(effectiveProfile.role);
   if (!canAssign) redirect("/dashboard");
 
   const admin = createAdminClient();
