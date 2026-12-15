@@ -110,21 +110,9 @@ export default function BoletaSelector({ groups }: { groups: Group[] }) {
             const c = GRADO_COLOR[g.grade];
             const activo = g.id === grupo;
             return (
-              <button key={g.id} onClick={async () => {
+              <button key={g.id} onClick={() => {
                 setGrado(g.grade);
                 setGrupo(g.id);
-                // Navigate to first student boleta
-                const { data: firstStudent } = await supabase
-                  .from("students")
-                  .select("id")
-                  .eq("group_id", g.id)
-                  .eq("status", "activo")
-                  .order("full_name")
-                  .limit(1)
-                  .single();
-                if (firstStudent) {
-                  router.push("/boleta/" + firstStudent.id);
-                }
               }}
                 className={`inline-flex min-w-[3.25rem] items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-sm font-bold tabular-nums transition ${activo
                   ? `${c.barra} text-white shadow-sm`
