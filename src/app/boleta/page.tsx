@@ -24,7 +24,7 @@ export default async function BoletaIndexPage() {
 
   let groups: { id: string; grade: number; letter: string }[] = [];
 
-  if (["superadmin", "admin"].includes(effectiveProfile.role) || effectiveProfile.role === "direccion") {
+  if (["superadmin", "admin", "direccion", "secretaria"].includes(effectiveProfile.role)) {
     const { data } = await supabase
       .from("groups")
       .select("id, grade, letter")

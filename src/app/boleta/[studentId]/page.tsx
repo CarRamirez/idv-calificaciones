@@ -60,7 +60,7 @@ export default async function BoletaDetailPage({ params }: Props) {
 
   // ── Todos los grupos (para selector de grupo) ──
   let allGroups: { id: string; grade: number; letter: string }[] = [];
-  if (["superadmin", "admin"].includes(profile.role)) {
+  if (["superadmin", "admin", "direccion", "secretaria"].includes(profile.role)) {
     const { data } = await supabase
       .from("groups")
       .select("id, grade, letter")

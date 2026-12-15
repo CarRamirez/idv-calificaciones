@@ -19,7 +19,7 @@ export default async function ConcentradoIndexPage() {
   const { effectiveProfile } = await getEffectiveProfile(user.id, profile);
 
   // Cargar grupos disponibles
-  const ADMIN_ROLES = ["superadmin", "admin"];
+  const ADMIN_ROLES = ["superadmin", "admin", "direccion", "secretaria"];
   let groups: { id: string; grade: number; letter: string }[] = [];
 
   if (ADMIN_ROLES.includes(effectiveProfile.role)) {
