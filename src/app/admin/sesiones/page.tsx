@@ -197,7 +197,6 @@ export default function SesionesPage() {
     (a, b) => new Date(b.last_login).getTime() - new Date(a.last_login).getTime()
   );
 
-  const uniqueEmails = [...new Set(logs.map(l => l.email))].sort();
   const filteredLogs = filterUser ? logs.filter(l => l.email === filterUser) : logs;
 
   if (loading) {
