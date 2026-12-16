@@ -309,7 +309,7 @@ export default function SesionesPage() {
           <div className="flex items-center gap-2">
             {selected.size > 0 && (
               <button
-                onClick={() => handleDelete([...selected])}
+                onClick={() => handleDelete(Array.from(selected))}
                 className="text-xs text-red-600 hover:text-red-700 font-medium"
               >
                 Eliminar {selected.size} seleccionado{selected.size !== 1 ? "s" : ""}
