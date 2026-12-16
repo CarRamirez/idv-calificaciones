@@ -335,11 +335,11 @@ export default function ChecadorSync() {
                     {log.errores > 0 && (
                       <span className="text-yellow-600 dark:text-yellow-400">{log.errores} errores</span>
                     )}
-                    {log.detalles?.startDate && (
+                    {log.detalles?.startDate ? (
                       <span>
                         {String(log.detalles.startDate)} → {String(log.detalles.endDate)}
                       </span>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               </div>
