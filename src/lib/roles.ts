@@ -74,17 +74,19 @@ export const SECCIONES: Seccion[] = [
       { id: "directorio",    href: "/directorio",            label: "Directorio",          desc: "Directorio escolar",             roles: ["admin", "direccion", "profesor", "secretaria", "visor"] },
       { id: "servicios_escolares", href: "/servicios-escolares", label: "Servicios Escolares", desc: "Servicios escolares",        roles: ["admin", "direccion", "secretaria"] },
       { id: "tareas",       href: "/tareas",                label: "Tareas",              desc: "Envío de tareas a padres",       roles: ["admin", "direccion", "profesor", "secretaria"] },
+      { id: "calendario",   href: "/calendario",            label: "Calendario",          desc: "Calendario escolar",              roles: ["admin", "direccion", "profesor", "secretaria", "visor"] },
     ],
   },
-  {
-    titulo: "Checador",
-    rutas: [
-      { id: "checador_empleados",  href: "/checador",              label: "Empleados",        desc: "Gestión de empleados del checador",   roles: ["admin", "direccion"] },
-      { id: "checador_registros",  href: "/checador/registros",    label: "Registros",        desc: "Registros de asistencia",             roles: ["admin", "direccion"] },
-      { id: "checador_reportes",   href: "/checador/reportes",     label: "Reportes",         desc: "Reportes de asistencia",              roles: ["admin", "direccion"] },
-      { id: "checador_sync",       href: "/checador/sincronizar",  label: "Sincronización",   desc: "Sincronización con dispositivo",      roles: ["admin"] },
-    ],
-  },
+  // Checador desactivado temporalmente
+  // {
+  //   titulo: "Checador",
+  //   rutas: [
+  //     { id: "checador_empleados",  href: "/checador",              label: "Empleados",        desc: "Gestión de empleados del checador",   roles: ["admin", "direccion"] },
+  //     { id: "checador_registros",  href: "/checador/registros",    label: "Registros",        desc: "Registros de asistencia",             roles: ["admin", "direccion"] },
+  //     { id: "checador_reportes",   href: "/checador/reportes",     label: "Reportes",         desc: "Reportes de asistencia",              roles: ["admin", "direccion"] },
+  //     { id: "checador_sync",       href: "/checador/sincronizar",  label: "Sincronización",   desc: "Sincronización con dispositivo",      roles: ["admin"] },
+  //   ],
+  // },
   {
     titulo: "Administración",
     rutas: [

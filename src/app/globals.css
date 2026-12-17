@@ -197,12 +197,19 @@ html.glass.dark .input, html.glass.dark .input-field { background-color: rgb(15 
   background:
     linear-gradient(165deg, rgb(var(--p-900) / 0.90) 0%, rgb(var(--p-700) / 0.62) 45%, rgb(var(--p-900) / 0.92) 100%);
 }
-.login-foto { animation: login-zoom 28s ease-in-out infinite alternate; }
-.login-foto-alterna { animation: login-zoom 28s ease-in-out infinite alternate-reverse, login-alterna 18s ease-in-out infinite; }
+.login-carousel { opacity: 0; animation: login-zoom 32s ease-in-out infinite alternate; }
+.login-carousel-1 { opacity: 1; animation: login-carousel-fade 24s ease-in-out infinite, login-zoom 32s ease-in-out infinite alternate; }
+.login-carousel-2 { animation: login-carousel-fade 24s ease-in-out infinite -6s, login-zoom 32s ease-in-out infinite alternate-reverse; }
+.login-carousel-3 { animation: login-carousel-fade 24s ease-in-out infinite -12s, login-zoom 32s ease-in-out infinite alternate; }
+.login-carousel-4 { animation: login-carousel-fade 24s ease-in-out infinite -18s, login-zoom 32s ease-in-out infinite alternate-reverse; }
 @keyframes login-zoom { from { transform: scale(1); } to { transform: scale(1.08); } }
-@keyframes login-alterna { 0%, 42% { opacity: 0; } 50%, 92% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes login-carousel-fade {
+  0%, 20% { opacity: 1; }
+  25%, 95% { opacity: 0; }
+  100% { opacity: 1; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .login-foto, .login-foto-alterna { animation: none; }
+  .login-carousel { animation: none; }
 }
 
 /* ---------- Movimiento: easing, offset & delay, parallax ---------- */

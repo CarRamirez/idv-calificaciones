@@ -7,6 +7,7 @@ import { getEffectiveProfile } from "@/lib/impersonation";
 import Navbar from "@/components/Navbar";
 import Link from "next/link";
 import AnnouncementWall from "@/components/AnnouncementWall";
+import WifiWidget from "@/components/WifiWidget";
 import CaptureAlerts from "@/components/CaptureAlerts";
 import PerformanceStats from "@/components/PerformanceStats";
 import PeriodsTimeline from "@/components/PeriodsTimeline";
@@ -953,13 +954,15 @@ export default async function DashboardPage() {
         </div>
 
         {/* ═══ Muro de avisos (columna derecha) ═══ */}
-        <div className="hidden lg:block">
+        <div className="hidden lg:block space-y-4">
           <AnnouncementWall />
+          <WifiWidget />
         </div>
 
         {/* Muro móvil */}
-        <div className="lg:hidden">
+        <div className="lg:hidden space-y-4">
           <AnnouncementWall />
+          <WifiWidget />
         </div>
         </div>
       </main>

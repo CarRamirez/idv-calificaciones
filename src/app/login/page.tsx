@@ -44,10 +44,12 @@ export default function LoginPage() {
     <main className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
       {/* Panel institucional: parallax con el puntero */}
       <Parallax scroll={false} className="relative hidden overflow-hidden bg-primary-900 text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
-        {/* Fotos de la escuela: se alternan con zoom lento */}
+        {/* Fotos de la escuela: carrusel con zoom lento */}
         <div data-profundidad="1" className="pointer-events-none absolute -inset-8">
-          <Image src="/login/escuela-2.jpg" alt="" fill priority sizes="60vw" className="login-foto object-cover" />
-          <Image src="/login/escuela-1.jpg" alt="" fill sizes="60vw" className="login-foto login-foto-alterna object-cover" />
+          <Image src="/login/escuela-1.jpg" alt="" fill priority sizes="60vw" className="login-carousel login-carousel-1 object-cover" />
+          <Image src="/login/escuela-2.jpg" alt="" fill sizes="60vw" className="login-carousel login-carousel-2 object-cover" />
+          <Image src="/login/escuela-3.jpg" alt="" fill sizes="60vw" className="login-carousel login-carousel-3 object-cover" />
+          <Image src="/login/escuela-4.jpg" alt="" fill sizes="60vw" className="login-carousel login-carousel-4 object-cover" />
         </div>
         {/* Velo de color del tema */}
         <div className="pointer-events-none absolute inset-0 login-velo" />

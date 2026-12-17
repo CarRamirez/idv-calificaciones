@@ -1,5 +1,6 @@
 "use client";
 
+import { roundGrade } from "@/lib/gradeRounding";
 import { formatStudentName } from "@/lib/format-name";
 
 import { useEffect, useState, useCallback } from "react";
@@ -450,7 +451,7 @@ export default function CapturaPage({ params }: Props) {
       .filter((s): s is number => s !== null);
     if (scores.length === 0) return "—";
     const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
-    return Math.round(avg).toString();
+    return (roundGrade(avg) ?? 0).toString();
   }
 
   function getPromedioFinal(studentId: string): string {
@@ -462,7 +463,7 @@ export default function CapturaPage({ params }: Props) {
       .filter((a): a is number => a !== null);
     if (trimAvgs.length === 0) return "—";
     const avg = trimAvgs.reduce((a, b) => a + b, 0) / trimAvgs.length;
-    return Math.round(avg).toString();
+    return (roundGrade(avg) ?? 0).toString();
   }
 
   function getSemaforoClass(score: number | null): string {

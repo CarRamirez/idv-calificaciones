@@ -2,6 +2,7 @@
 
 import { formatStudentName } from "@/lib/format-name";
 import { ESCUELA } from "@/lib/escuela";
+import { roundGrade, roundGradeDecimal } from "@/lib/gradeRounding";
 import React, { useRef, useState } from "react";
 import Link from "next/link";
 
@@ -49,7 +50,7 @@ function isSumSubject(name: string): boolean {
 function Valor({ v, decimal }: { v: number | null; decimal?: boolean }) {
   return (
     <span className={`inline-block min-w-[1.6rem] rounded px-0.5 sm:min-w-[2.5rem] sm:px-1 py-0.5 text-center font-semibold tabular-nums ${semaforoClass(v)} print:min-w-0`}>
-      {v == null ? "—" : decimal ? (Math.round(v * 10) / 10).toFixed(1) : Math.round(v).toString()}
+      {v == null ? "—" : decimal ? (roundGradeDecimal(v) ?? 0).toFixed(1) : (roundGrade(v) ?? 0).toString()}
     </span>
   );
 }
@@ -399,7 +400,7 @@ export default function BoletaView({ student, group, subjects, gradeMap }: Props
                           {t.periods.map((p) => (
                             <td key={p} className={`${td} !px-0 text-center sm:!px-1`}>
                               {isSum ? (
-                                <span className="text-sm tabular-nums">{getScore(s.id, p) != null ? Math.round(getScore(s.id, p)!) : "—"}</span>
+                                <span className="text-sm tabular-nums">{getScore(s.id, p) != null ? roundGrade(getScore(s.id, p)!) : "—"}</span>
                               ) : (
                                 <Valor v={getScore(s.id, p)} />
                               )}
@@ -407,7 +408,7 @@ export default function BoletaView({ student, group, subjects, gradeMap }: Props
                           ))}
                           <td className={`trim-avg ${td} !px-0 text-center sm:!px-1`}>
                             {isSum ? (
-                              <span className="text-sm font-semibold tabular-nums">{trimVal != null ? Math.round(trimVal) : "—"}</span>
+                              <span className="text-sm font-semibold tabular-nums">{trimVal != null ? roundGrade(trimVal) : "—"}</span>
                             ) : (
                               <Valor v={trimVal} decimal />
                             )}
@@ -417,7 +418,7 @@ export default function BoletaView({ student, group, subjects, gradeMap }: Props
                     })}
                     <td className={`final-col ${td} text-center`}>
                       {isSum ? (
-                        <span className="text-sm font-bold tabular-nums">{final != null ? Math.round(final) : "—"}</span>
+                        <span className="text-sm font-bold tabular-nums">{final != null ? roundGrade(final) : "—"}</span>
                       ) : (
                         <Valor v={final} decimal />
                       )}
@@ -450,7 +451,7 @@ export default function BoletaView({ student, group, subjects, gradeMap }: Props
                               {t.periods.map((p) => (
                                 <td key={p} className={`${td} !px-0 text-center sm:!px-1`}>
                                   {isSum ? (
-                                    <span className="text-sm tabular-nums">{getScore(s.id, p) != null ? Math.round(getScore(s.id, p)!) : "—"}</span>
+                                    <span className="text-sm tabular-nums">{getScore(s.id, p) != null ? roundGrade(getScore(s.id, p)!) : "—"}</span>
                                   ) : (
                                     <Valor v={getScore(s.id, p)} />
                                   )}
@@ -458,7 +459,7 @@ export default function BoletaView({ student, group, subjects, gradeMap }: Props
                               ))}
                               <td className={`trim-avg ${td} !px-0 text-center sm:!px-1`}>
                                 {isSum ? (
-                                  <span className="text-sm font-semibold tabular-nums">{trimVal != null ? Math.round(trimVal) : "—"}</span>
+                                  <span className="text-sm font-semibold tabular-nums">{trimVal != null ? roundGrade(trimVal) : "—"}</span>
                                 ) : (
                                   <Valor v={trimVal} decimal />
                                 )}
@@ -468,7 +469,7 @@ export default function BoletaView({ student, group, subjects, gradeMap }: Props
                         })}
                         <td className={`final-col ${td} text-center`}>
                           {isSum ? (
-                            <span className="text-sm font-bold tabular-nums">{final != null ? Math.round(final) : "—"}</span>
+                            <span className="text-sm font-bold tabular-nums">{final != null ? roundGrade(final) : "—"}</span>
                           ) : (
                             <Valor v={final} decimal />
                           )}

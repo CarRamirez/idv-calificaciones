@@ -1,6 +1,7 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getEffectiveProfile } from "@/lib/impersonation";
 import { NextRequest, NextResponse } from "next/server";
+import { roundGrade, roundGradeDecimal } from "@/lib/gradeRounding";
 import ExcelJS from "exceljs";
 import { fetchAllGrades } from "@/lib/fetch-all-grades";
 
@@ -199,7 +200,7 @@ export async function GET(req: NextRequest) {
         const abs = getAbsences(student.id, s.id, period);
 
         const sc = ws.getCell(row, c);
-        sc.value = score !== null ? Math.round(score) : null;
+        sc.value = score !== null ? roundGrade(score) : null;
         sc.alignment = { horizontal: "center" };
         const f = semaforoFill(score);
         if (f) sc.fill = f;
@@ -320,7 +321,7 @@ export async function GET(req: NextRequest) {
           const score = getScore(student.id, s.id, p);
           const abs = getAbsences(student.id, s.id, p);
           const sc = ws.getCell(row, c);
-          sc.value = score !== null ? Math.round(score) : null;
+          sc.value = score !== null ? roundGrade(score) : null;
           sc.alignment = { horizontal: "center" };
           const f = semaforoFill(score);
           if (f) sc.fill = f;
@@ -332,7 +333,7 @@ export async function GET(req: NextRequest) {
         const trimAvg = getTrimesterAvg(student.id, s.id, trim.periods);
         const trimAbs = trim.periods.reduce((sum, p) => sum + getAbsences(student.id, s.id, p), 0);
         const tc = ws.getCell(row, c);
-        tc.value = trimAvg !== null ? Math.round(trimAvg) : null;
+        tc.value = trimAvg !== null ? roundGrade(trimAvg) : null;
         tc.alignment = { horizontal: "center" };
         tc.font = { bold: true };
         const tf = semaforoFill(trimAvg);
@@ -350,7 +351,7 @@ export async function GET(req: NextRequest) {
         .filter((a): a is number => a !== null);
       const trimGenAvg = curAvgs.length > 0 ? curAvgs.reduce((a, b) => a + b, 0) / curAvgs.length : null;
       const gc = ws.getCell(row, c);
-      gc.value = trimGenAvg !== null ? Math.round(trimGenAvg * 10) / 10 : null;
+      gc.value = trimGenAvg !== null ? roundGradeDecimal(trimGenAvg) : null;
       gc.alignment = { horizontal: "center" };
       gc.font = { bold: true, size: 10 };
       const gf = semaforoFill(trimGenAvg);
@@ -447,7 +448,7 @@ export async function GET(req: NextRequest) {
         const totalAbs = [1, 2, 3, 4, 5, 6, 7, 8].reduce((sum, p) => sum + getAbsences(student.id, s.id, p), 0);
 
         const sc = ws.getCell(row, c);
-        sc.value = final !== null ? Math.round(final) : null;
+        sc.value = final !== null ? roundGrade(final) : null;
         sc.alignment = { horizontal: "center" };
         const f = semaforoFill(final);
         if (f) sc.fill = f;
@@ -467,7 +468,7 @@ export async function GET(req: NextRequest) {
       const genAvg = curAvgs.length > 0 ? curAvgs.reduce((a, b) => a + b, 0) / curAvgs.length : null;
 
       const gc = ws.getCell(row, c);
-      gc.value = genAvg !== null ? Math.round(genAvg * 10) / 10 : null;
+      gc.value = genAvg !== null ? roundGradeDecimal(genAvg) : null;
       gc.alignment = { horizontal: "center" };
       gc.font = { bold: true, size: 10 };
       const gf = semaforoFill(genAvg);
